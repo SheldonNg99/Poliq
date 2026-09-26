@@ -29,8 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <div className="flex items-baseline gap-1.5">
-              <span className="font-serif text-[15px] leading-none font-medium tracking-tight text-zinc-50">Acuity</span>
-              <span className="text-2xs uppercase tracking-[0.15em] text-subtle">RAG</span>
+              <span className="font-serif text-[15px] leading-none font-medium tracking-tight text-zinc-50">Poliq</span>
             </div>
           </Link>
 

@@ -5,6 +5,8 @@ from uuid import UUID, uuid4
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
@@ -13,6 +15,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -21,11 +24,66 @@ from rag.core.config import settings
 from rag.db import Base
 
 
+class Organization(Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    name: Mapped[str] = mapped_column(Text)
+    slug: Mapped[str] = mapped_column(String(64), unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    users: Mapped[list[User]] = relationship(
+        "User",
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+    papers: Mapped[list[Paper]] = relationship(
+        "Paper",
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+    )
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    password_hash: Mapped[str] = mapped_column(Text)
+    full_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=true())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    organization: Mapped[Organization] = relationship(
+        "Organization",
+        back_populates="users",
+    )
+    uploaded_papers: Mapped[list[Paper]] = relationship(
+        "Paper",
+        back_populates="uploader",
+    )
+
+    __table_args__ = (CheckConstraint("role IN ('admin', 'member')", name="ck_users_role"),)
+
+
 class Paper(Base):
     __tablename__ = "papers"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    arxiv_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    # Nullable and no longer globally unique: customer uploads carry no arXiv
+    # identifier, and the same arXiv id may exist under two organizations.
+    arxiv_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     title: Mapped[str] = mapped_column(Text)
     authors: Mapped[str] = mapped_column(Text)
     abstract: Mapped[str] = mapped_column(Text)
@@ -37,10 +95,38 @@ class Paper(Base):
         server_default=func.now(),
     )
 
+    org_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
+    uploaded_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    filename: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mime_type: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    storage_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    visibility: Mapped[str] = mapped_column(String(16), server_default="normal")
+    status: Mapped[str] = mapped_column(String(16), server_default="pending")
+
+    organization: Mapped[Organization | None] = relationship(
+        "Organization",
+        back_populates="papers",
+    )
+    uploader: Mapped[User | None] = relationship("User", back_populates="uploaded_papers")
     chunks: Mapped[list[Chunk]] = relationship(
         "Chunk",
         back_populates="paper",
         cascade="all, delete-orphan",
+    )
+
+    __table_args__ = (
+        CheckConstraint("visibility IN ('normal', 'sensitive')", name="ck_papers_visibility"),
+        CheckConstraint(
+            "status IN ('pending', 'processing', 'ready', 'failed')",
+            name="ck_papers_status",
+        ),
     )
 
 
@@ -56,6 +142,13 @@ class Chunk(Base):
     content: Mapped[str] = mapped_column(Text)
     token_count: Mapped[int] = mapped_column(Integer)
     section: Mapped[str | None] = mapped_column(String(128), nullable=True)
+
+    # Denormalized from papers.org_id so tenant filtering does not require a
+    # second join on the retrieval hot path.
+    org_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=True,
+    )
 
     embedding: Mapped[list[float]] = mapped_column(Vector(settings.embedding_dim))
 
@@ -85,6 +178,8 @@ class Chunk(Base):
             "content_tsv",
             postgresql_using="gin",
         ),
+        # Leading column is org_id, so this also serves org-only lookups.
+        Index("ix_chunks_org_id_paper_id", "org_id", "paper_id"),
     )
 
 
