@@ -29,6 +29,16 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     cors_origins: str = Field(default="http://localhost:3000")
 
+    # Auth. The secret must be overridden in any real deployment; the default
+    # exists so local development and the test suite work without extra setup.
+    # At least 32 bytes, the minimum HS256 requires (RFC 7518 section 3.2).
+    jwt_secret: str = Field(default="dev-insecure-secret-change-me-now")
+    jwt_algorithm: str = Field(default="HS256")
+    jwt_ttl_minutes: int = Field(default=1440)
+    auth_cookie_name: str = Field(default="access_token")
+    # Set to true once served over HTTPS so the cookie is not sent in the clear.
+    auth_cookie_secure: bool = Field(default=False)
+
     chunk_size_tokens: int = Field(default=512)
     chunk_overlap_tokens: int = Field(default=64)
     retrieve_top_k_bm25: int = Field(default=20)

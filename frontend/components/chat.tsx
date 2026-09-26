@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Loader2, Send, Sparkles, BookMarked, Clock, ShieldCheck, Quote } from "lucide-react";
 import { API_BASE, type ChunkOut, type CitationOut, type GroundingScore } from "@/lib/api";
@@ -19,7 +19,7 @@ const SAMPLE_QUERIES = [
   "How is hallucination measured in RAG?",
 ];
 
-export function Chat() {
+function ChatInner() {
   const [input, setInput] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
   const [chunks, setChunks] = useState<ChunkOut[]>([]);
@@ -228,5 +228,15 @@ export function Chat() {
         <SourcesList chunks={chunks} />
       </aside>
     </div>
+  );
+}
+
+// ChatInner calls useSearchParams() for the ?demo=1 flag, which opts this
+// subtree out of static prerendering; a Suspense boundary is required for it.
+export function Chat() {
+  return (
+    <Suspense>
+      <ChatInner />
+    </Suspense>
   );
 }

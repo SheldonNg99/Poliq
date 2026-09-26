@@ -1,9 +1,11 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { BookOpen, FlaskConical, LineChart, Github, Command, Library, History, Settings as SettingsIcon } from "lucide-react";
+import { BookOpen, FlaskConical, LineChart, Github, Command, Library, History, Settings as SettingsIcon, LogOut, User as UserIcon } from "lucide-react";
+import { logout, me, type UserOut } from "@/lib/api";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
 
@@ -15,8 +17,37 @@ const NAV = [
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
+/** Auth pages render their own centered card, without the app chrome. */
+const BARE_PATHS = ["/login", "/signup"];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [user, setUser] = useState<UserOut | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    me().then((u) => {
+      if (active) setUser(u);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function onSignOut() {
+    await logout().catch(() => {
+      /* clearing the cookie locally is enough to end the session */
+    });
+    setUser(null);
+    router.replace("/login");
+    router.refresh();
+  }
+
+  if (BARE_PATHS.includes(pathname)) {
+    return <main className="flex-1 min-w-0">{children}</main>;
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-bg/85 backdrop-blur-xl">
@@ -79,6 +110,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="h-1 w-1 rounded-full bg-emerald-400 animate-pulse-dot" />
               indexed · 3 papers
             </span>
+            {user && (
+              <div className="flex items-center gap-2">
+                <span
+                  title={user.email}
+                  className="hidden sm:inline-flex items-center gap-1.5 text-2xs text-muted"
+                >
+                  <UserIcon className="h-3 w-3" />
+                  {user.organization.slug}
+                </span>
+                <button
+                  onClick={onSignOut}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs text-muted transition hover:bg-white/[0.05] hover:text-zinc-100"
+                >
+                  <LogOut className="h-3 w-3" />
+                  Sign out
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </header>

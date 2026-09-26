@@ -6,15 +6,16 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from rag import __version__
-from rag.api import health
-from rag.api import eval_routes
+from rag.api import auth as auth_routes
 from rag.api import chat as chat_routes
+from rag.api import eval_routes, health
 from rag.api import search as search_routes
+from rag.api.deps import get_current_user
 from rag.core.config import settings
 from rag.core.logging import configure_logging, get_logger
 
@@ -39,6 +40,7 @@ app = FastAPI(
     lifespan=lifespan,
     openapi_tags=[
         {"name": "health", "description": "Liveness and readiness"},
+        {"name": "auth", "description": "Email/password registration and sessions"},
         {"name": "search", "description": "Hybrid retrieval"},
         {"name": "chat", "description": "Streaming citation-grounded chat"},
         {"name": "eval", "description": "Evaluation runs and metrics"},
@@ -80,6 +82,8 @@ async def request_context(request: Request, call_next):  # type: ignore[no-untyp
 
 
 app.include_router(health.router)
-app.include_router(search_routes.router)
-app.include_router(chat_routes.router)
+app.include_router(auth_routes.router)
+# Retrieval and generation require a signed-in user; health and eval stay open.
+app.include_router(search_routes.router, dependencies=[Depends(get_current_user)])
+app.include_router(chat_routes.router, dependencies=[Depends(get_current_user)])
 app.include_router(eval_routes.router)

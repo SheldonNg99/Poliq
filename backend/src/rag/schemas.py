@@ -71,6 +71,33 @@ class ReadyOut(BaseModel):
     generation: bool
 
 
+class RegisterIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str | None = Field(default=None, max_length=200)
+    org_name: str = Field(min_length=1, max_length=200)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class OrgOut(BaseModel):
+    id: UUID
+    name: str
+    slug: str
+
+
+class UserOut(BaseModel):
+    id: UUID
+    email: str
+    full_name: str | None
+    role: str
+    is_active: bool
+    organization: OrgOut
+
+
 class IngestStats(BaseModel):
     papers_ingested: int
     chunks_created: int

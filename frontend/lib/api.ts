@@ -50,15 +50,85 @@ export type EvalRunOut = {
   created_at: string;
 };
 
+export type OrgOut = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+export type UserOut = {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  is_active: boolean;
+  organization: OrgOut;
+};
+
+/**
+ * The session lives in an HttpOnly cookie the browser will not expose to JS, so
+ * every call must opt into sending credentials. Without this the cookie is
+ * dropped and the API answers 401.
+ */
+export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: { "Content-Type": "application/json", ...(init.headers ?? {}) },
+  });
+  if (!res.ok) {
+    // Surface the backend's `detail` so forms can show a real message.
+    let detail = `${res.status}`;
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new Error(detail);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export function register(input: {
+  email: string;
+  password: string;
+  org_name: string;
+  full_name?: string;
+}): Promise<UserOut> {
+  return apiFetch<UserOut>("/auth/register", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function login(input: { email: string; password: string }): Promise<UserOut> {
+  return apiFetch<UserOut>("/auth/login", { method: "POST", body: JSON.stringify(input) });
+}
+
+export function logout(): Promise<void> {
+  return apiFetch<void>("/auth/logout", { method: "POST" });
+}
+
+/** Resolve the current session, or null when there is no valid cookie. */
+export async function me(): Promise<UserOut | null> {
+  try {
+    return await apiFetch<UserOut>("/auth/me");
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchLatestEval(): Promise<EvalRunOut | null> {
-  const r = await fetch(`${API_BASE}/eval/runs/latest`, { cache: "no-store" });
+  const r = await fetch(`${API_BASE}/eval/runs/latest`, { cache: "no-store", credentials: "include" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`eval/latest ${r.status}`);
   return (await r.json()) as EvalRunOut;
 }
 
 export async function fetchEvalHistory(limit = 20): Promise<EvalRunOut[]> {
-  const r = await fetch(`${API_BASE}/eval/runs?limit=${limit}`, { cache: "no-store" });
+  const r = await fetch(`${API_BASE}/eval/runs?limit=${limit}`, {
+    cache: "no-store",
+    credentials: "include",
+  });
   if (!r.ok) throw new Error(`eval/runs ${r.status}`);
   return (await r.json()) as EvalRunOut[];
 }
