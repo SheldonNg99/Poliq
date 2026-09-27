@@ -8,11 +8,14 @@ import { acceptInvite } from "@/lib/api";
 /**
  * Claim an invitation.
  *
- * There is no session here and no way to have one: the token in the URL is the
- * credential, and the response is what issues the cookie. So the form has to
- * carry a password, which either creates the account for a new address or proves
- * the existing one, and a wrong password on an existing account is reported as a
- * plain credentials failure rather than an invitation problem.
+ * The token in the URL is the credential, so this page is reached whether the
+ * visitor is signed out or already signed in. The password in the body is what
+ * decides between the two outcomes: it creates the account for an address that has
+ * never registered, and proves the existing one otherwise, so possession of a token
+ * alone never silently takes over an already-registered address. A signed-in
+ * visitor re-entering their password is therefore the expected path, not a mistake,
+ * and a wrong password on an existing account is reported as a plain credentials
+ * failure rather than an invitation problem.
  */
 export function AcceptInviteForm({ token }: { token: string }) {
   const router = useRouter();

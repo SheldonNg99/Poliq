@@ -65,6 +65,72 @@ class ChatFinalEvent(BaseModel):
     latency_ms: float
 
 
+# Mirrors ck_inquiries_status. Plain `str` for the same reason as PaperStatus.
+InquiryStatus = str
+
+
+class InquiryUserOut(BaseModel):
+    """The author of an inquiry, as shown beside it in the history list.
+
+    All three fields are nullable because `inquiries.user_id` is ON DELETE SET
+    NULL: an inquiry outlives the person who asked it, and the row must still
+    render. `email` is included rather than joined lazily so the list endpoint
+    stays a single query.
+    """
+
+    id: UUID | None = None
+    email: str | None = None
+    full_name: str | None = None
+
+
+class _InquiryBase(BaseModel):
+    """The fields shared by the list row and the detail view.
+
+    Deliberately excludes `error`. A list row is a summary, and the failure reason
+    is the one piece of text that can be long and is only wanted once someone has
+    actually opened the entry; `InquiryDetailOut` adds it.
+    """
+
+    id: UUID
+    query: str
+    status: InquiryStatus
+    top_k: int
+    model: str | None
+    latency_ms: float | None
+    created_at: datetime
+    completed_at: datetime | None
+    user: InquiryUserOut
+    source_count: int = 0
+    citation_count: int = 0
+    grounding_count: int = 0
+    grounded_count: int = 0
+
+
+class InquirySummaryOut(_InquiryBase):
+    """One row in the history list: enough to render the entry, no payloads.
+
+    `source_count`, `citation_count` and `grounded_count` are derived at read
+    time from the stored JSON rather than kept in their own columns, so they
+    cannot drift out of step with the arrays they summarize.
+    """
+
+
+class InquiryDetailOut(_InquiryBase):
+    """A single inquiry with the full result restored from its stored JSON.
+
+    The `*_json` columns are decoded into the same `ChunkOut`/`CitationOut`/
+    `GroundingScore` shapes the live stream sends, so the history view renders
+    through the same components as the chat view and there is only one
+    definition of a source or a citation on the wire.
+    """
+
+    error: str | None
+    answer: str | None
+    sources: list[ChunkOut] = Field(default_factory=list)
+    citations: list[CitationOut] = Field(default_factory=list)
+    grounding: list[GroundingScore] = Field(default_factory=list)
+
+
 class HealthOut(BaseModel):
     status: str
     version: str

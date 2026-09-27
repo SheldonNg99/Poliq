@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Loader2, Send, Sparkles, BookMarked, Clock, ShieldCheck, Quote } from "lucide-react";
+import { AlertCircle, Loader2, Send, Sparkles, BookMarked, Clock, ShieldCheck, Quote } from "lucide-react";
 import { API_BASE, type ChunkOut, type CitationOut, type GroundingScore } from "@/lib/api";
 import { AnswerText } from "./answer-text";
 import { SourcesList } from "./sources-list";
@@ -17,6 +17,19 @@ const SAMPLE_QUERIES = [
   "How is hallucination measured in RAG?",
 ];
 
+/**
+ * Phases a non-terminal stream event can move the UI into.
+ *
+ * `done` and `error` are terminal and are set only from the matching server
+ * event, never from the reader simply running out. The server emits `done` only
+ * when generation finished, so a connection that dies mid-flight leaves this
+ * untouched and is reported as a failure rather than a complete answer.
+ */
+const STREAM_PHASE: Record<string, Phase> = {
+  sources: "streaming",
+  citations: "scoring",
+};
+
 export function Chat() {
   const [input, setInput] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -28,6 +41,12 @@ export function Chat() {
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<string>("");
   const abortRef = useRef<AbortController | null>(null);
+  /**
+   * Whether the server has confirmed the stream's outcome. A ref, not state: it is
+   * bookkeeping for the reader loop, and re-rendering on every terminal event
+   * would only race the `phase` it is meant to guard.
+   */
+  const settledRef = useRef(false);
 
   function reset() {
     setChunks([]); setAnswer(""); setCitations([]);
@@ -44,6 +63,7 @@ export function Chat() {
 
     const controller = new AbortController();
     abortRef.current = controller;
+    settledRef.current = false;
     try {
       const resp = await fetch(`${API_BASE}/chat`, {
         method: "POST",
@@ -83,7 +103,15 @@ export function Chat() {
           handleEvent(raw);
         }
       }
-      setPhase("done");
+      // Flush a trailing frame that arrived without its terminating blank line.
+      if (buffer.trim()) handleEvent(buffer);
+
+      // The socket closed without a `done` or an `error`: the stream was cut
+      // short. Reporting success here is what previously let a half-generated
+      // answer render as a finished one.
+      if (!settledRef.current) {
+        throw new Error("The stream ended before the answer was finished");
+      }
     } catch (err) {
       if ((err as Error).name !== "AbortError") {
         setError((err as Error).message);
@@ -103,11 +131,27 @@ export function Chat() {
     if (!data) return;
     try {
       const obj = JSON.parse(data);
-      if (event === "sources") { setChunks(obj.chunks as ChunkOut[]); setPhase("streaming"); }
-      else if (event === "token") { setAnswer((prev) => prev + (obj.text as string)); }
-      else if (event === "citations") { setCitations(obj.citations as CitationOut[]); setPhase("scoring"); }
-      else if (event === "grounding") { setGrounding(obj.grounding as GroundingScore[]); }
-      else if (event === "done") { setLatencyMs(obj.latency_ms as number); }
+      const next = STREAM_PHASE[event];
+      if (next) setPhase(next);
+      if (event === "sources") setChunks(obj.chunks as ChunkOut[]);
+      else if (event === "token") setAnswer((prev) => prev + (obj.text as string));
+      else if (event === "citations") setCitations(obj.citations as CitationOut[]);
+      else if (event === "grounding") setGrounding(obj.grounding as GroundingScore[]);
+      else if (event === "done") {
+        settledRef.current = true;
+        setLatencyMs(obj.latency_ms as number);
+        setPhase("done");
+      } else if (event === "error") {
+        // The server could not finish generating. Show its reason and stop. The
+        // exchange is still recorded, so /history keeps the question and the error.
+        settledRef.current = true;
+        setError(
+          typeof obj.message === "string"
+            ? obj.message
+            : "The answer could not be generated",
+        );
+        setPhase("error");
+      }
     } catch {}
   }
 
@@ -154,7 +198,15 @@ export function Chat() {
         ) : null}
 
         {error ? (
-          <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</div>
+          <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+            {error}
+            {phase === "error" && answer ? (
+              <span className="block mt-1 text-2xs text-rose-300/70">
+                The partial answer above was cut short. The full exchange is saved in
+                History.
+              </span>
+            ) : null}
+          </div>
         ) : null}
 
         {(answer || isLoading) && (
@@ -167,8 +219,12 @@ export function Chat() {
                 </div>
               ) : (
                 <div className="flex items-center gap-2 text-2xs uppercase tracking-[0.15em] text-subtle pb-1">
-                  <Quote className="h-3 w-3 text-sienna-400" />
-                  Grounded answer
+                  {phase === "error" ? (
+                    <AlertCircle className="h-3 w-3 text-rose-400" />
+                  ) : (
+                    <Quote className="h-3 w-3 text-sienna-400" />
+                  )}
+                  {phase === "error" ? "Incomplete answer" : "Grounded answer"}
                 </div>
               )}
               <div className="font-serif text-[15.5px] leading-[1.75] text-zinc-100">

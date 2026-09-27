@@ -9,6 +9,7 @@ from sqlalchemy import (
     CheckConstraint,
     Computed,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -268,6 +269,81 @@ class Chunk(Base):
         ),
         # Leading column is org_id, so this also serves org-only lookups.
         Index("ix_chunks_org_id_paper_id", "org_id", "paper_id"),
+    )
+
+
+class Inquiry(Base):
+    """One customer question and everything the system produced in answer to it.
+
+    Written after generation finishes, so a row is a faithful record of a completed
+    exchange rather than a claim that work is in progress: `status` distinguishes a
+    question that produced a grounded answer from one that failed partway, and
+    `error` carries the reason. A failed inquiry is kept deliberately -- an org
+    needs to see what was asked and why it did not work out, which is the same
+    reason `Paper.status = 'failed'` rows are kept rather than discarded.
+
+    The payload is stored as JSON in Text columns, matching `EvalRun`: this is an
+    audit record of one request, read back whole and never joined or aggregated
+    across rows, so normalizing it into citation/source tables would buy nothing
+    and cost a migration every time the shape of `ChunkOut` changes.
+
+    Source and citation chunk/paper identifiers are deliberately *not* foreign keys.
+    `chunks` cascade from `papers`, which cascade from `organizations`, so an FK
+    would silently erase history when a source document is deleted -- the exact
+    opposite of what an audit record is for. The JSON already carries
+    `paper_title`, `arxiv_id`, `section` and the full chunk text, so the entry
+    stays readable on its own with no joins.
+
+    `org_id` is NOT NULL: an inquiry with no tenant cannot be listed safely, and
+    the nullable-`org_id` history on `eval_runs` forced that route to exclude NULL
+    rows just to stay correct. `user_id` is nullable with ON DELETE SET NULL, as on
+    `Paper.uploaded_by`, so removing a user does not remove the organization's
+    record of what was asked.
+    """
+
+    __tablename__ = "inquiries"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+    )
+    user_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    query: Mapped[str] = mapped_column(Text)
+    top_k: Mapped[int] = mapped_column(Integer)
+    # Mirrors ck_inquiries_status. Plain `str` for the same reason as PaperStatus:
+    # a future value must not break reads of existing rows.
+    status: Mapped[str] = mapped_column(String(16), server_default="complete")
+    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sources_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    citations_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    grounding_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    organization: Mapped[Organization] = relationship("Organization")
+    user: Mapped[User | None] = relationship("User")
+
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('complete', 'failed')",
+            name="ck_inquiries_status",
+        ),
+        # Leading column is org_id, which is also the scope of every read.
+        Index("ix_inquiries_org_id_created_at", "org_id", created_at.desc()),
     )
 
 

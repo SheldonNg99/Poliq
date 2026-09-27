@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator
+from unittest import mock
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -54,7 +55,7 @@ async def session_factory() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
         async with test_engine.begin() as conn:
             await conn.execute(
                 text(
-                    "TRUNCATE papers, chunks, org_members, invitations, "
+                    "TRUNCATE papers, chunks, inquiries, org_members, invitations, "
                     "users, organizations, eval_runs RESTART IDENTITY CASCADE"
                 )
             )
@@ -74,6 +75,15 @@ async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIter
 
     Tests that never touch the database use the plain `client` from httpx; this
     fixture exists for the endpoint tests that need Organization/User rows.
+
+    Two session factories are redirected alongside `get_session`.
+    `rag.api.chat.SessionLocal` backs `resolve_chat_context`, which authenticates
+    and retrieves itself rather than using an injected session, and
+    `rag.persistence.SessionLocal` writes the inquiry row once the stream ends.
+    Overriding `get_session` alone would leave /chat reading and writing against
+    the real application database while every other route used the test one, so
+    all three are pointed at `session_factory` -- that is what keeps a test run
+    from writing into real data.
     """
     from rag.db import engine, get_session
     from rag.main import app
@@ -87,11 +97,13 @@ async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIter
                 raise
 
     app.dependency_overrides[get_session] = override_get_session
-    try:
+    with (
+        mock.patch("rag.api.chat.SessionLocal", session_factory),
+        mock.patch("rag.persistence.SessionLocal", session_factory),
+    ):
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test"
         ) as http_client:
             yield http_client
-    finally:
-        app.dependency_overrides.clear()
-        await engine.dispose()
+    app.dependency_overrides.clear()
+    await engine.dispose()

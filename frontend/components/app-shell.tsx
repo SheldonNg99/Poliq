@@ -4,20 +4,27 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { FlaskConical, Library, LogOut, Users } from "lucide-react";
+import { FlaskConical, History, Library, LogOut, Users } from "lucide-react";
 import { logout, me, type UserOut } from "@/lib/api";
 import { OrgSwitcher } from "@/components/org-switcher";
 
 const NAV: { href: string; label: string; icon: typeof FlaskConical }[] = [
   { href: "/", label: "Lab", icon: FlaskConical },
   { href: "/library", label: "Library", icon: Library },
+  { href: "/history", label: "History", icon: History },
   { href: "/team", label: "Team", icon: Users },
 ];
 
 /** Auth pages render their own centered card, without the app chrome. */
 const BARE_PATHS = ["/login", "/signup"];
 
-/** Inviting sets the session cookie, so that page is reached signed out. */
+/**
+ * Claiming an invite renders without chrome even for a signed-in visitor: it is a
+ * one-purpose credential flow ending in a redirect, not a destination to navigate
+ * around, and the surrounding nav would only invite a stray click mid-claim. The
+ * page is reached both signed out and signed in, so this is about presentation
+ * rather than about which session the visitor has.
+ */
 const BARE_PREFIXES = ["/invites/"];
 
 function isBare(pathname: string): boolean {

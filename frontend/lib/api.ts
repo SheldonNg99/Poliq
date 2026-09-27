@@ -52,6 +52,60 @@ export type GroundingScore = {
   grounded: boolean;
 };
 
+/**
+ * The author of a stored inquiry.
+ *
+ * Every field is nullable because the server keeps the inquiry when its author is
+ * deleted (`user_id` is ON DELETE SET NULL), so a history entry can outlive the
+ * person who asked it. The page renders that as a departed author rather than
+ * hiding the row.
+ */
+export type InquiryUserOut = {
+  id: string | null;
+  email: string | null;
+  full_name: string | null;
+};
+
+/**
+ * One row in the history list.
+ *
+ * Counts are derived server-side from the stored payloads rather than kept in
+ * their own columns, so they cannot drift. The payloads themselves
+ * (`sources`/`citations`/`grounding`) and the `answer` are only on the detail
+ * endpoint -- the list stays small enough to render fifty of them at once.
+ */
+export type InquirySummaryOut = {
+  id: string;
+  query: string;
+  status: "complete" | "failed" | string;
+  top_k: number;
+  model: string | null;
+  latency_ms: number | null;
+  created_at: string;
+  completed_at: string | null;
+  user: InquiryUserOut;
+  source_count: number;
+  citation_count: number;
+  grounding_count: number;
+  grounded_count: number;
+};
+
+/**
+ * A single inquiry with the full result, decoded back into the same
+ * `ChunkOut`/`CitationOut`/`GroundingScore` shapes the live stream sends, so the
+ * history detail renders through the same components as the chat view.
+ *
+ * `error` is here rather than on the summary: the reason a chat failed is only
+ * wanted once someone opens the entry, and it is the one field that can be long.
+ */
+export type InquiryDetailOut = InquirySummaryOut & {
+  error: string | null;
+  answer: string | null;
+  sources: ChunkOut[];
+  citations: CitationOut[];
+  grounding: GroundingScore[];
+};
+
 export type EvalMetrics = {
   n: number;
   precision_at_5: number;
@@ -228,6 +282,23 @@ export async function fetchEvalHistory(limit = 20): Promise<EvalRunOut[]> {
   });
   if (!r.ok) throw new Error(`eval/runs ${r.status}`);
   return (await r.json()) as EvalRunOut[];
+}
+
+// --- inquiry history ---------------------------------------------------------
+
+/**
+ * The organization's most recent inquiries, newest first.
+ *
+ * There is no client-side cache: the list changes whenever anyone in the org asks
+ * something, so a cached copy would be wrong rather than merely stale.
+ */
+export function fetchInquiries(limit = 50): Promise<InquirySummaryOut[]> {
+  return apiFetch<InquirySummaryOut[]>(`/inquiries?limit=${limit}`);
+}
+
+/** One inquiry with its answer, sources, citations and grounding. */
+export function fetchInquiry(id: string): Promise<InquiryDetailOut> {
+  return apiFetch<InquiryDetailOut>(`/inquiries/${id}`);
 }
 
 // --- organizations, members, invites ---------------------------------------
