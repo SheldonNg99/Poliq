@@ -10,6 +10,7 @@ the caller may not read.
 from __future__ import annotations
 
 ADMIN_ROLE = "admin"
+MEMBER_ROLE = "member"
 
 # Mirrors ck_papers_visibility. Ordered least- to most-restrictive so that a role
 # grant is always a prefix of ALL_VISIBILITIES.

@@ -159,3 +159,77 @@ class EvalRunOut(BaseModel):
     git_sha: str | None
     metrics: EvalMetrics
     created_at: datetime
+
+
+# Mirrors ck_org_members_role / ck_invitations_role. Plain `str` rather than an
+# enum, for the same reason as PaperStatus: a future value must not break reads.
+MemberRole = str
+
+
+class InviteCreate(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    role: MemberRole = Field(default="member")
+
+
+class InviteOut(BaseModel):
+    """An invitation, plus the raw token.
+
+    `token` is present only because email delivery is not built yet. Once a mailer
+    sends the link this field must be dropped from the response and the token
+    becomes permanently unrecoverable, since only its digest is stored.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    org_id: UUID
+    invited_email: str
+    role: MemberRole
+    expires_at: datetime
+    accepted_at: datetime | None
+    created_at: datetime
+    token: str
+
+
+class AcceptInviteIn(BaseModel):
+    """Credentials for claiming an invite.
+
+    The invite token is the credential that proves the claim is allowed, so this
+    endpoint takes a password rather than a session: it both creates the user (when
+    the invited address has never registered) and authenticates the existing one.
+    """
+
+    password: str = Field(min_length=8, max_length=128)
+    full_name: str | None = Field(default=None, max_length=200)
+
+
+class AcceptInviteOut(BaseModel):
+    user: UserOut
+    organization: OrgOut
+    role: MemberRole
+
+
+class MemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: UUID
+    email: str
+    full_name: str | None
+    role: MemberRole
+    created_at: datetime
+
+
+class ActiveOrgOut(BaseModel):
+    """An organization the caller belongs to, as returned by `GET /orgs`.
+
+    `is_active` is the caller's current selection, so a client can render the
+    switcher without holding any server state of its own.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    slug: str
+    role: MemberRole
+    is_active: bool = False

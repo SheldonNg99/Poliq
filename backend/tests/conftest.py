@@ -53,7 +53,10 @@ async def session_factory() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     finally:
         async with test_engine.begin() as conn:
             await conn.execute(
-                text("TRUNCATE papers, chunks, users, organizations, eval_runs RESTART IDENTITY CASCADE")
+                text(
+                    "TRUNCATE papers, chunks, org_members, invitations, "
+                    "users, organizations, eval_runs RESTART IDENTITY CASCADE"
+                )
             )
         await test_engine.dispose()
 

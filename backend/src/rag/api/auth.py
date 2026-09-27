@@ -13,7 +13,8 @@ from rag.api.deps import CurrentUser, DbSession
 from rag.core.config import settings
 from rag.core.orgs import allocate_slug
 from rag.core.security import create_access_token, hash_password, verify_password
-from rag.models import Organization, User
+from rag.models import Organization, OrgMember, User
+from rag.retrieval.scope import ADMIN_ROLE
 from rag.schemas import LoginIn, OrgOut, RegisterIn, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -37,7 +38,9 @@ def _user_out(user: User, org: Organization) -> UserOut:
     )
 
 
-def _set_auth_cookie(response: Response, user: User) -> None:
+def set_auth_cookie(response: Response, user: User) -> None:
+    """Issue the session cookie. Shared with `api/orgs.py` so accepting an invite
+    leaves the invitee signed in, the same way registering does."""
     response.set_cookie(
         key=settings.auth_cookie_name,
         value=create_access_token(user_id=user.id, org_id=user.org_id),
@@ -84,12 +87,18 @@ async def register(payload: RegisterIn, response: Response, session: DbSession) 
         email=email,
         password_hash=hash_password(payload.password),
         full_name=payload.full_name,
-        role="admin",
+        role=ADMIN_ROLE,
     )
     session.add(user)
+    await session.flush()
+    # Registration is one of the two ways to obtain a membership (the other is
+    # accepting an invite), and it must be equivalent to the second. Without this
+    # row a freshly registered admin could not invite anyone, since
+    # require_org_admin reads org_members rather than users.role.
+    session.add(OrgMember(org_id=org.id, user_id=user.id, role=ADMIN_ROLE))
     await session.commit()
 
-    _set_auth_cookie(response, user)
+    set_auth_cookie(response, user)
     return _user_out(user, org)
 
 
@@ -110,7 +119,7 @@ async def login(payload: LoginIn, response: Response, session: DbSession) -> Use
     if org is None:
         raise _BAD_CREDENTIALS
 
-    _set_auth_cookie(response, user)
+    set_auth_cookie(response, user)
     return _user_out(user, org)
 
 

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 from fastapi import APIRouter
 from sse_starlette.sse import EventSourceResponse
 
-from rag.api.deps import CurrentUser, DbSession
+from rag.api.deps import ActiveOrgDep, DbSession
 from rag.core.logging import get_logger
 from rag.generation.answer import stream_answer
 from rag.retrieval.hybrid import retrieve
@@ -20,20 +20,25 @@ log = get_logger(__name__)
 @router.post("")
 async def chat(
     req: ChatRequest,
-    user: CurrentUser,
+    active: ActiveOrgDep,
     session: DbSession,
 ) -> EventSourceResponse:
     """Stream a citation-grounded answer from chunks visible to the caller.
 
-    Retrieval is scoped to the caller's organization and role exactly as
-    /search does, so a streamed answer can never cite another tenant's document.
+    Retrieval is scoped to the caller's active organization and active membership
+    role, exactly as /search does, so a streamed answer can never cite another
+    tenant's document. `active` is resolved once per request and the same org_id is
+    used for retrieval, for the `sources` event, and for every chunk the generator
+    goes on to cite, so a mid-stream switch cannot mix tenants. The client cannot
+    change the active organization during a stream in any case, since the session
+    is cookie-bound.
     """
     start = time.perf_counter()
     chunks = await retrieve(
         session,
         req.query,
-        org_id=user.org_id,
-        role=user.role,
+        org_id=active.org_id,
+        role=active.role,
         top_k=req.top_k,
     )
 

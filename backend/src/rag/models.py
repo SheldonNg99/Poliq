@@ -14,6 +14,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     true,
 )
@@ -45,6 +46,11 @@ class Organization(Base):
         back_populates="organization",
         cascade="all, delete-orphan",
     )
+    members: Mapped[list[OrgMember]] = relationship(
+        "OrgMember",
+        back_populates="organization",
+        cascade="all, delete-orphan",
+    )
 
 
 class User(Base):
@@ -69,12 +75,91 @@ class User(Base):
         "Organization",
         back_populates="users",
     )
+    memberships: Mapped[list[OrgMember]] = relationship(
+        "OrgMember",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
     uploaded_papers: Mapped[list[Paper]] = relationship(
         "Paper",
         back_populates="uploader",
     )
 
     __table_args__ = (CheckConstraint("role IN ('admin', 'member')", name="ck_users_role"),)
+
+
+class OrgMember(Base):
+    """A user's membership of an organization, and their role inside it.
+
+    `users.org_id` remains the user's single *home* organization and is still what
+    the JWT carries; this table is the authoritative answer to "may this user act
+    in org X". Keeping the two separate is what lets a user belong to several
+    organizations without a schema change, and lets a per-org role differ from the
+    home-org role on `users.role`.
+    """
+
+    __tablename__ = "org_members"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"),
+        index=True,
+    )
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    organization: Mapped[Organization] = relationship(
+        "Organization",
+        back_populates="members",
+    )
+    user: Mapped[User] = relationship("User", back_populates="memberships")
+
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'member')", name="ck_org_members_role"),
+        UniqueConstraint("org_id", "user_id", name="uq_org_members_org_user"),
+    )
+
+
+class Invitation(Base):
+    """A single-use invitation to join an organization.
+
+    Only the SHA-256 digest of the token is stored, so a database leak does not
+    yield usable invite links. The raw token is returned exactly once, by the
+    create endpoint, and is unrecoverable afterwards.
+    """
+
+    __tablename__ = "invitations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    org_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+    )
+    invited_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    invited_email: Mapped[str] = mapped_column(String(320))
+    token_hash: Mapped[str] = mapped_column(Text, unique=True)
+    role: Mapped[str] = mapped_column(String(16), server_default="member")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+    )
+
+    organization: Mapped[Organization] = relationship("Organization")
+    inviter: Mapped[User] = relationship("User")
+
+    __table_args__ = (CheckConstraint("role IN ('admin', 'member')", name="ck_invitations_role"),)
 
 
 class Paper(Base):
@@ -190,6 +275,13 @@ class EvalRun(Base):
     __tablename__ = "eval_runs"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    # Nullable only for runs recorded before 0005, which predate tenant scoping.
+    # The read routes exclude NULL rather than surfacing a run to every admin.
+    org_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        index=True,
+        nullable=True,
+    )
     git_sha: Mapped[str | None] = mapped_column(String(40), nullable=True)
     config_json: Mapped[str] = mapped_column(Text)
     metrics_json: Mapped[str] = mapped_column(Text)

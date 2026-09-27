@@ -1,0 +1,107 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { FlaskConical } from "lucide-react";
+import { acceptInvite } from "@/lib/api";
+
+/**
+ * Claim an invitation.
+ *
+ * There is no session here and no way to have one: the token in the URL is the
+ * credential, and the response is what issues the cookie. So the form has to
+ * carry a password, which either creates the account for a new address or proves
+ * the existing one, and a wrong password on an existing account is reported as a
+ * plain credentials failure rather than an invitation problem.
+ */
+export function AcceptInviteForm({ token }: { token: string }) {
+  const router = useRouter();
+  const [fullName, setFullName] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await acceptInvite(token, {
+        password,
+        ...(fullName.trim() ? { full_name: fullName.trim() } : {}),
+      });
+      // The response set the session cookie, so a refresh is enough to land signed in.
+      router.replace("/");
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The invitation could not be accepted");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center px-6">
+      <div className="w-full max-w-sm">
+        <div className="flex items-center justify-center gap-2.5 mb-8">
+          <div className="relative">
+            <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-sienna-400 to-sienna-600 blur-sm opacity-40" />
+            <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-sienna-400 to-sienna-600">
+              <FlaskConical className="h-4 w-4 text-white" />
+            </div>
+          </div>
+          <span className="font-serif text-lg font-medium tracking-tight text-zinc-50">Poliq</span>
+        </div>
+
+        <div className="rounded-xl border border-white/[0.06] bg-surface/60 p-6">
+          <h1 className="text-base font-medium text-zinc-50 mb-1">Accept invitation</h1>
+          <p className="text-xs text-muted mb-5">
+            Choose a password to join. If you already have an account, use its password.
+          </p>
+
+          <form onSubmit={onSubmit} className="flex flex-col gap-3">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-2xs text-muted">Full name (optional)</span>
+              <input
+                type="text"
+                autoComplete="name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-2xs text-muted">Password</span>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+              />
+            </label>
+
+            {error && (
+              <p role="alert" className="text-2xs text-red-300">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-1 rounded-md bg-sienna-500/90 px-3 py-2 text-sm font-medium text-white transition hover:bg-sienna-500 disabled:opacity-50"
+            >
+              {busy ? "Accepting…" : "Accept invitation"}
+            </button>
+          </form>
+        </div>
+
+        <p className="mt-4 text-center text-2xs text-muted">
+          Invitations expire after seven days and can be used once.
+        </p>
+      </div>
+    </div>
+  );
+}

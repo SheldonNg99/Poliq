@@ -229,3 +229,96 @@ export async function fetchEvalHistory(limit = 20): Promise<EvalRunOut[]> {
   if (!r.ok) throw new Error(`eval/runs ${r.status}`);
   return (await r.json()) as EvalRunOut[];
 }
+
+// --- organizations, members, invites ---------------------------------------
+
+/**
+ * One membership, from `GET /orgs`.
+ *
+ * `role` is deliberately the role in *this* organization rather than the user's
+ * account-wide role, so the switcher can label each org with the authority the
+ * caller actually holds there. `is_active` is the caller's current selection.
+ */
+export type ActiveOrgOut = {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+  is_active: boolean;
+};
+
+export type MemberOut = {
+  user_id: string;
+  email: string;
+  full_name: string | null;
+  role: string;
+  created_at: string;
+};
+
+/**
+ * A pending invitation, plus the raw `token`.
+ *
+ * `token` is the only copy that will ever exist: the server keeps just a digest,
+ * and there is no mailer and no list-invites endpoint, so the caller has to hand
+ * the link to the invitee directly.
+ */
+export type InviteOut = {
+  id: string;
+  org_id: string;
+  invited_email: string;
+  role: string;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string;
+  token: string;
+};
+
+export type AcceptInviteOut = {
+  user: UserOut;
+  organization: OrgOut;
+  role: string;
+};
+
+export function fetchMyOrgs(): Promise<ActiveOrgOut[]> {
+  return apiFetch<ActiveOrgOut[]>("/orgs");
+}
+
+/**
+ * Move the session to `orgId`.
+ *
+ * The selection lives in an HttpOnly `active_org` cookie rather than in the
+ * session token, so every org-scoped read after this depends on the server
+ * re-validating it. Returns the switched-to org with its role.
+ */
+export function switchOrg(orgId: string): Promise<ActiveOrgOut> {
+  return apiFetch<ActiveOrgOut>(`/orgs/${orgId}/switch`, { method: "POST" });
+}
+
+export function fetchMembers(orgId: string): Promise<MemberOut[]> {
+  return apiFetch<MemberOut[]>(`/orgs/${orgId}/members`);
+}
+
+export function createInvite(
+  orgId: string,
+  input: { email: string; role: string },
+): Promise<InviteOut> {
+  return apiFetch<InviteOut>(`/orgs/${orgId}/invites`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * Claim an invitation. Unauthenticated by design: the token is the credential,
+ * and the server issues the session cookie in the response. `password` either
+ * creates the account for a new address or authenticates an existing one.
+ */
+export function acceptInvite(
+  token: string,
+  input: { password: string; full_name?: string },
+): Promise<AcceptInviteOut> {
+  return apiFetch<AcceptInviteOut>(`/invites/${token}/accept`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}

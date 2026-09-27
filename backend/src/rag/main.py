@@ -14,6 +14,7 @@ from rag import __version__
 from rag.api import auth as auth_routes
 from rag.api import chat as chat_routes
 from rag.api import eval_routes, health
+from rag.api import orgs as org_routes
 from rag.api import papers as paper_routes
 from rag.api import search as search_routes
 from rag.core.config import settings
@@ -41,6 +42,7 @@ app = FastAPI(
     openapi_tags=[
         {"name": "health", "description": "Liveness and readiness"},
         {"name": "auth", "description": "Email/password registration and sessions"},
+        {"name": "orgs", "description": "Organization membership and invitations"},
         {"name": "search", "description": "Hybrid retrieval"},
         {"name": "chat", "description": "Streaming citation-grounded chat"},
         {"name": "eval", "description": "Evaluation runs and metrics"},
@@ -92,4 +94,5 @@ app.include_router(chat_routes.router)
 # The document library. `/papers` GET resolves `CurrentUser` (org-scoped read);
 # upload and delete resolve `AdminUser` per handler.
 app.include_router(paper_routes.router)
+app.include_router(org_routes.router)
 app.include_router(eval_routes.router)

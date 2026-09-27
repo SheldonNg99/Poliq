@@ -17,12 +17,12 @@ import {
 } from "lucide-react";
 import {
   deletePaper,
+  fetchMyOrgs,
   fetchPapers,
-  me,
   uploadPaper,
+  type ActiveOrgOut,
   type PaperOut,
   type UploadProgress,
-  type UserOut,
 } from "@/lib/api";
 
 /** Ingestion is synchronous, so cap the wait; the server owns the real work. */
@@ -49,7 +49,7 @@ function sourceLabel(p: PaperOut): string {
 
 export default function LibraryPage() {
   const [papers, setPapers] = useState<PaperOut[]>([]);
-  const [user, setUser] = useState<UserOut | null>(null);
+  const [org, setOrg] = useState<ActiveOrgOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -61,7 +61,11 @@ export default function LibraryPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const isAdmin = user?.role === "admin";
+  // The role in the *active* organization, not `users.role`. An admin who is only
+  // a member of the org they switched into must not see upload or delete, which is
+  // also what the API enforces, so gating on the account role would only widen the
+  // UI beyond what the server permits.
+  const isAdmin = org?.role === "admin";
 
   const load = useCallback(async () => {
     try {
@@ -76,7 +80,11 @@ export default function LibraryPage() {
 
   useEffect(() => {
     void load();
-    me().then(setUser);
+    // A failed lookup leaves `org` null, which hides the privileged controls. That
+    // is the safe direction to fail: the API would reject the write anyway.
+    fetchMyOrgs()
+      .then((o) => setOrg(o.find((x) => x.is_active) ?? null))
+      .catch(() => setOrg(null));
   }, [load]);
 
   const totalChunks = useMemo(() => papers.reduce((s, p) => s + p.chunk_count, 0), [papers]);
@@ -137,7 +145,7 @@ export default function LibraryPage() {
           <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">Library</h1>
           <p className="text-sm text-muted mt-2 max-w-lg">
             {loading ? "Loading" : `${papers.length} documents · ${totalChunks} chunks`} in{" "}
-            {user?.organization.name ?? "your organization"}. Uploaded PDFs are chunked and embedded the
+            {org?.name ?? "your organization"}. Uploaded PDFs are chunked and embedded the
             same way as the arXiv seed corpus, so they are immediately searchable.
           </p>
         </div>

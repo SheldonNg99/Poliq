@@ -5,6 +5,12 @@ rather than 403 so the API never confirms that another tenant's document exists.
 
 `POST /papers` and `DELETE /papers/{id}` are admin-only; any signed-in user can
 read the org's `normal`-visibility documents.
+
+Every query is scoped to the caller's *active* organization, resolved by
+`ActiveOrgDep` from `org_members`. `users.org_id` is not consulted: it is the home
+organization label that pre-dates multi-organization membership, and using it here
+would silently ignore a switch. The role driving visibility is likewise the active
+membership's role, so a Beta member is not an admin because they run Alpha.
 """
 
 from __future__ import annotations
@@ -15,7 +21,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from sqlalchemy import func, select
 
-from rag.api.deps import AdminUser, CurrentUser, DbSession
+from rag.api.deps import (
+    ActiveOrgDep,
+    CurrentUser,
+    DbSession,
+    require_org_admin,
+)
 from rag.core.config import settings
 from rag.core.logging import get_logger
 from rag.core.storage import LocalStorage, StorageError
@@ -69,7 +80,8 @@ async def _read_upload(file: UploadFile) -> bytes:
 
 @router.post("", response_model=PaperOut, status_code=status.HTTP_201_CREATED)
 async def upload_paper(
-    user: AdminUser,
+    user: CurrentUser,
+    active: ActiveOrgDep,
     session: DbSession,
     storage: Storage,
     file: Annotated[UploadFile, File(description="A PDF document")],
@@ -80,6 +92,7 @@ async def upload_paper(
     A document that cannot be parsed is still persisted as `failed`, so the failure
     is visible in the library instead of silently vanishing.
     """
+    await require_org_admin(active.org_id, user, session)
     filename = file.filename or "upload.pdf"
 
     # Reject the wrong type before buffering anything, then let the streaming read
@@ -92,7 +105,7 @@ async def upload_paper(
     except UnsupportedFileTypeError as exc:
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail=str(exc)) from exc
 
-    key = storage.build_key(user.org_id, filename)
+    key = storage.build_key(active.org_id, filename)
     # Write before creating the row: a storage failure (disk full, missing mount)
     # then surfaces as a 500 with no orphaned `pending` document in the library.
     try:
@@ -106,7 +119,7 @@ async def upload_paper(
 
     paper = await create_pending_paper(
         session,
-        org_id=user.org_id,
+        org_id=active.org_id,
         uploaded_by=user.id,
         filename=filename,
         mime_type=file.content_type,
@@ -140,7 +153,7 @@ async def upload_paper(
 
 @router.get("", response_model=list[PaperOut])
 async def list_papers(
-    user: CurrentUser,
+    active: ActiveOrgDep,
     session: DbSession,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
@@ -150,17 +163,17 @@ async def list_papers(
     Applies the same visibility rule as retrieval: members see `normal` documents,
     admins also see `sensitive` ones. Newly uploaded documents are `normal`.
     """
-    visibility = Paper.visibility.in_(visible_to(user.role))
+    visibility = Paper.visibility.in_(visible_to(active.role))
     chunk_counts = (
         select(Chunk.paper_id, func.count(Chunk.id).label("n"))
-        .where(Chunk.org_id == user.org_id)
+        .where(Chunk.org_id == active.org_id)
         .group_by(Chunk.paper_id)
         .subquery()
     )
     stmt = (
         select(Paper, func.coalesce(chunk_counts.c.n, 0))
         .outerjoin(chunk_counts, chunk_counts.c.paper_id == Paper.id)
-        .where(Paper.org_id == user.org_id, visibility)
+        .where(Paper.org_id == active.org_id, visibility)
         .order_by(Paper.created_at.desc())
         .limit(limit)
         .offset(offset)
@@ -177,7 +190,8 @@ async def list_papers(
 @router.delete("/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_paper(
     paper_id: UUID,
-    user: AdminUser,
+    user: CurrentUser,
+    active: ActiveOrgDep,
     session: DbSession,
     storage: Storage,
 ) -> None:
@@ -187,7 +201,8 @@ async def delete_paper(
     file that cannot be removed is logged and the row is still deleted, since an
     orphaned blob is far less harmful than a document the user cannot get rid of.
     """
-    stmt = select(Paper).where(Paper.id == paper_id, Paper.org_id == user.org_id)
+    await require_org_admin(active.org_id, user, session)
+    stmt = select(Paper).where(Paper.id == paper_id, Paper.org_id == active.org_id)
     paper = (await session.execute(stmt)).scalar_one_or_none()
     if paper is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Paper not found")

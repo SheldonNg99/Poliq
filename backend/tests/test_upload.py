@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from rag.core.config import settings
 from rag.core.security import create_access_token, hash_password
-from rag.models import Chunk, Paper, User
+from rag.models import Chunk, OrgMember, Paper, User
 
 DIM = settings.embedding_dim
 PASSWORD = "hunter2hunter2"
@@ -140,6 +140,10 @@ async def _org_admin(
             role=role,
         )
         session.add(user)
+        await session.flush()
+        # The API resolves the acting org from org_members, not users.org_id, so a
+        # directly-inserted user needs the membership or it has no active org.
+        session.add(OrgMember(org_id=org.id, user_id=user.id, role=role))
         await session.commit()
         return user
 
@@ -160,6 +164,8 @@ async def _add_user(
             role=role,
         )
         session.add(user)
+        await session.flush()
+        session.add(OrgMember(org_id=org_id, user_id=user.id, role=role))
         await session.commit()
         return user
 

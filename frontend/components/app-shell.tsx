@@ -4,22 +4,38 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { FlaskConical, Library, LogOut, User as UserIcon } from "lucide-react";
+import { FlaskConical, Library, LogOut, Users } from "lucide-react";
 import { logout, me, type UserOut } from "@/lib/api";
+import { OrgSwitcher } from "@/components/org-switcher";
 
-/** `adminOnly` routes answer 403 from the API for members, so they are hidden. */
-const NAV: { href: string; label: string; icon: typeof FlaskConical; adminOnly?: boolean }[] = [
+const NAV: { href: string; label: string; icon: typeof FlaskConical }[] = [
   { href: "/", label: "Lab", icon: FlaskConical },
   { href: "/library", label: "Library", icon: Library },
+  { href: "/team", label: "Team", icon: Users },
 ];
 
 /** Auth pages render their own centered card, without the app chrome. */
 const BARE_PATHS = ["/login", "/signup"];
 
+/** Inviting sets the session cookie, so that page is reached signed out. */
+const BARE_PREFIXES = ["/invites/"];
+
+function isBare(pathname: string): boolean {
+  return BARE_PATHS.includes(pathname) || BARE_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<UserOut | null>(null);
+  /**
+   * Bumped after a successful org switch. The selection lives in an HttpOnly
+   * cookie rather than in client state, so pages cannot observe it through a
+   * prop; changing this key remounts the subtree, which re-runs every page's
+   * effects and so refetches the now-scoped data. Cheaper and less fragile than
+   * threading a tenant value through every page.
+   */
+  const [orgVersion, setOrgVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -40,7 +56,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.refresh();
   }
 
-  if (BARE_PATHS.includes(pathname)) {
+  if (isBare(pathname)) {
     return <main className="flex-1 min-w-0">{children}</main>;
   }
 
@@ -61,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav className="flex items-center gap-1">
-            {NAV.filter((n) => !n.adminOnly || user?.role === "admin").map((n) => {
+            {NAV.map((n) => {
               const Icon = n.icon;
               const active = pathname === n.href;
               return (
@@ -85,15 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex-1" />
 
           <div className="flex items-center gap-3">
-            {user && (
-              <span
-                title={user.email}
-                className="hidden sm:inline-flex items-center gap-1.5 text-2xs text-muted"
-              >
-                <UserIcon className="h-3 w-3" />
-                {user.organization.slug}
-              </span>
-            )}
+            <OrgSwitcher user={user} onSwitched={() => setOrgVersion((v) => v + 1)} />
             {/* Always rendered: a stale or expired cookie fails /auth/me, and this
                 is the only way back to the sign-in screen. */}
             <button
@@ -108,7 +116,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="flex-1 min-w-0">{children}</main>
+      <main key={orgVersion} className="flex-1 min-w-0">
+        {children}
+      </main>
     </div>
   );
 }

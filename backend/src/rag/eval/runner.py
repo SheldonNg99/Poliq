@@ -149,6 +149,7 @@ async def run_eval(
     async with SessionLocal() as session:
         session.add(
             EvalRun(
+                org_id=org_id,
                 git_sha=payload["git_sha"],
                 config_json=json.dumps({"top_k": top_k}),
                 metrics_json=json.dumps(metrics),

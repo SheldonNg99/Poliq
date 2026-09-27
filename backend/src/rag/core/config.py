@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = Field(default="HS256")
     jwt_ttl_minutes: int = Field(default=1440)
     auth_cookie_name: str = Field(default="access_token")
+    # Which organization the session is currently acting in. Holds a UUID and is
+    # only ever a *hint*: it is re-validated against org_members on every request,
+    # so a forged or stale value cannot grant access to anything.
+    active_org_cookie_name: str = Field(default="active_org")
     # Set to true once served over HTTPS so the cookie is not sent in the clear.
     auth_cookie_secure: bool = Field(default=False)
 

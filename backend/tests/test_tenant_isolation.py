@@ -27,7 +27,7 @@ from rag.core.config import settings
 from rag.core.security import create_access_token, hash_password
 from rag.ingestion.arxiv_fetch import ArxivPaper
 from rag.ingestion.pipeline import ingest_paper
-from rag.models import Chunk, EvalRun, Organization, Paper, User
+from rag.models import Chunk, EvalRun, Organization, OrgMember, Paper, User
 from rag.retrieval.bm25 import bm25_search
 from rag.retrieval.hybrid import retrieve
 from rag.retrieval.scope import (
@@ -339,6 +339,10 @@ async def _add_member(
             role="member",
         )
         session.add(user)
+        await session.flush()
+        # /search, /chat and /papers resolve the acting org from org_members, so a
+        # directly-inserted user is unusable without one.
+        session.add(OrgMember(org_id=org_id, user_id=user.id, role="member"))
         await session.commit()
     return user
 
@@ -448,7 +452,14 @@ async def test_eval_runs_rejects_non_admin_members(
     owner = await _register(client, email="owner@acme.test", org_name="Acme")
     org_a = UUID(owner["organization"]["id"])
     async with session_factory() as session:
-        session.add(EvalRun(git_sha="abc1234", config_json="{}", metrics_json=_metrics_json()))
+        session.add(
+            EvalRun(
+                org_id=org_a,
+                git_sha="abc1234",
+                config_json="{}",
+                metrics_json=_metrics_json(),
+            )
+        )
         await session.commit()
 
     admin_runs = await client.get("/eval/runs")
