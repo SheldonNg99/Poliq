@@ -29,10 +29,10 @@ import {
 const UPLOAD_TIMEOUT_MS = 180_000;
 
 const STATUS_STYLES: Record<string, { label: string; className: string }> = {
-  ready: { label: "ready", className: "text-emerald-300/90 bg-emerald-500/10" },
-  pending: { label: "pending", className: "text-amber-300/90 bg-amber-500/10" },
-  processing: { label: "processing", className: "text-sienna-300/90 bg-sienna-500/10" },
-  failed: { label: "failed", className: "text-rose-300/90 bg-rose-500/10" },
+  ready: { label: "ready", className: "text-success bg-success/10" },
+  pending: { label: "pending", className: "text-warning/90 bg-warning/10" },
+  processing: { label: "processing", className: "text-accent bg-accent-soft" },
+  failed: { label: "failed", className: "text-danger bg-danger/10" },
 };
 
 function formatDate(value: string | null): string {
@@ -142,7 +142,7 @@ export default function LibraryPage() {
       <div className="flex items-end justify-between gap-4 mb-1">
         <div>
           <div className="text-2xs uppercase tracking-[0.18em] text-subtle">Corpus</div>
-          <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">Library</h1>
+          <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-ink">Library</h1>
           <p className="text-sm text-muted mt-2 max-w-lg">
             {loading ? "Loading" : `${papers.length} documents · ${totalChunks} chunks`} in{" "}
             {org?.name ?? "your organization"}. Uploaded PDFs are chunked and embedded the
@@ -153,7 +153,7 @@ export default function LibraryPage() {
           <button
             onClick={() => fileInput.current?.click()}
             disabled={uploading}
-            className="inline-flex items-center gap-2 rounded-md bg-sienna-500 text-white px-3 py-1.5 text-sm font-medium hover:bg-sienna-400 shadow-glow disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 rounded-sm bg-accent text-white px-3 py-1.5 text-sm font-medium hover:bg-accent-hover  disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
             {uploading ? "Indexing…" : "Upload PDF"}
@@ -174,10 +174,10 @@ export default function LibraryPage() {
             void onFiles(e.dataTransfer.files);
           }}
           onClick={() => !uploading && fileInput.current?.click()}
-          className={`mt-5 rounded-lg border border-dashed px-5 py-6 transition-colors cursor-pointer ${
+          className={`mt-5 rounded-sm border border-dashed px-5 py-6 transition-colors cursor-pointer ${
             dragging
-              ? "border-sienna-400/60 bg-sienna-500/[0.07]"
-              : "border-white/[0.08] bg-surface/40 hover:border-white/[0.16]"
+              ? "border-accent/60 bg-accent/[0.07]"
+              : "border-line bg-surface-2 hover:border-line-strong"
           } ${uploading ? "pointer-events-none opacity-70" : ""}`}
         >
           <input
@@ -188,9 +188,9 @@ export default function LibraryPage() {
             onChange={(e) => void onFiles(e.target.files)}
           />
           <div className="flex items-center gap-3">
-            <Upload className="h-4 w-4 text-sienna-400 shrink-0" />
+            <Upload className="h-4 w-4 text-accent shrink-0" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm text-zinc-100">
+              <p className="text-sm text-ink">
                 {uploading ? "Extracting text and embedding chunks…" : "Drop a PDF here, or click to browse"}
               </p>
               <p className="text-2xs text-subtle mt-0.5">
@@ -199,9 +199,9 @@ export default function LibraryPage() {
             </div>
             {uploading && progress ? (
               <div className="w-40 shrink-0">
-                <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                <div className="h-1 rounded-full bg-surface-2 overflow-hidden">
                   <div
-                    className="h-full bg-sienna-500 transition-[width]"
+                    className="h-full bg-accent transition-[width]"
                     style={{ width: `${progress.pct ?? 100}%` }}
                   />
                 </div>
@@ -216,10 +216,10 @@ export default function LibraryPage() {
 
       {notice ? (
         <div
-          className={`mt-4 flex items-start gap-2 rounded-md border px-3 py-2 text-xs ${
+          className={`mt-4 flex items-start gap-2 rounded-sm border px-3 py-2 text-xs ${
             notice.kind === "ok"
-              ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200"
-              : "border-rose-500/20 bg-rose-500/[0.06] text-rose-200"
+              ? "border-success/20 bg-success/[0.06] text-success"
+              : "border-danger/30 bg-danger/[0.06] text-danger"
           }`}
         >
           {notice.kind === "ok" ? (
@@ -232,13 +232,13 @@ export default function LibraryPage() {
       ) : null}
 
       <div className="mt-5 flex items-center gap-2">
-        <div className="flex items-center gap-2 flex-1 max-w-md rounded-md border border-white/[0.08] bg-surface/60 px-3 py-1.5 text-sm">
+        <div className="flex items-center gap-2 flex-1 max-w-md rounded-sm border border-line bg-surface px-3 py-1.5 text-sm">
           <Search className="h-3.5 w-3.5 text-subtle" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by title, author, arXiv ID, filename…"
-            className="flex-1 bg-transparent outline-none placeholder:text-subtle text-zinc-100"
+            className="flex-1 bg-transparent outline-none placeholder:text-subtle text-ink"
           />
         </div>
         <span className="text-2xs text-subtle">
@@ -249,7 +249,7 @@ export default function LibraryPage() {
       </div>
 
       {err ? (
-        <div className="mt-5 rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200">
+        <div className="mt-5 rounded-sm border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-danger">
           Failed to load the library: {err}
         </div>
       ) : loading ? (
@@ -257,9 +257,9 @@ export default function LibraryPage() {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading documents…
         </div>
       ) : visible.length === 0 ? (
-        <div className="mt-8 rounded-lg border border-white/[0.06] bg-surface/40 px-5 py-10 text-center">
+        <div className="mt-8 rounded-sm border border-line bg-surface-2 px-5 py-10 text-center">
           <BookOpen className="h-6 w-6 text-subtle mx-auto" />
-          <p className="mt-3 text-sm text-zinc-200">
+          <p className="mt-3 text-sm text-ink">
             {query ? "No documents match that filter." : "No documents in this library yet."}
           </p>
           <p className="mt-1 text-2xs text-subtle">
@@ -273,12 +273,12 @@ export default function LibraryPage() {
       ) : (
         <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
           {visible.map((p) => {
-            const status = STATUS_STYLES[p.status] ?? { label: p.status, className: "text-subtle bg-white/[0.05]" };
+            const status = STATUS_STYLES[p.status] ?? { label: p.status, className: "text-subtle bg-surface-2" };
             const href = p.arxiv_id ? `https://arxiv.org/abs/${p.arxiv_id}` : null;
             return (
               <article
                 key={p.id}
-                className="rounded-lg border border-white/[0.06] bg-surface/60 p-5 hover:border-white/[0.12] transition-colors"
+                className="rounded-sm border border-line bg-surface p-5 hover:border-line-strong transition-colors"
               >
                 <div className="flex items-start justify-between gap-3 mb-1">
                   {href ? (
@@ -286,7 +286,7 @@ export default function LibraryPage() {
                       href={href}
                       target="_blank"
                       rel="noreferrer"
-                      className="font-mono text-2xs text-sienna-300/90 hover:text-sienna-300 inline-flex items-center gap-1"
+                      className="font-mono text-2xs text-accent hover:text-accent inline-flex items-center gap-1"
                     >
                       arXiv:{p.arxiv_id} <ExternalLink className="h-2.5 w-2.5" />
                     </a>
@@ -304,7 +304,7 @@ export default function LibraryPage() {
                   </div>
                 </div>
 
-                <h3 className="font-serif text-base font-medium tracking-tight text-zinc-50 leading-snug mb-1.5">
+                <h3 className="font-serif text-base font-medium tracking-tight text-ink leading-snug mb-1.5">
                   {p.title}
                 </h3>
 
@@ -321,7 +321,7 @@ export default function LibraryPage() {
                 ) : null}
 
                 {p.abstract ? (
-                  <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{p.abstract}</p>
+                  <p className="text-xs text-muted leading-relaxed line-clamp-3">{p.abstract}</p>
                 ) : (
                   <p className="text-xs text-subtle leading-relaxed">
                     {p.status === "failed"
@@ -330,13 +330,13 @@ export default function LibraryPage() {
                   </p>
                 )}
 
-                <div className="mt-3 pt-3 border-t border-white/[0.04] flex items-center justify-between text-2xs">
+                <div className="mt-3 pt-3 border-t border-line flex items-center justify-between text-2xs">
                   <div className="flex items-center gap-3 text-subtle">
                     <span className="inline-flex items-center gap-1">
                       <Layers className="h-2.5 w-2.5" /> {p.chunk_count} chunks
                     </span>
                     {p.visibility === "sensitive" ? (
-                      <span className="inline-flex items-center gap-1 text-amber-300/80">
+                      <span className="inline-flex items-center gap-1 text-warning/80">
                         <Clock className="h-2.5 w-2.5" /> sensitive
                       </span>
                     ) : null}
@@ -347,7 +347,7 @@ export default function LibraryPage() {
                       onClick={() => void onDelete(p)}
                       disabled={deletingId === p.id}
                       aria-label={`Delete ${p.title}`}
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-subtle hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-subtle hover:text-danger hover:bg-danger/10 disabled:opacity-50"
                     >
                       {deletingId === p.id ? (
                         <Loader2 className="h-2.5 w-2.5 animate-spin" />

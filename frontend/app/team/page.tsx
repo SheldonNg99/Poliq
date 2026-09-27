@@ -35,7 +35,7 @@ function RoleBadge({ role }: { role: string }) {
   return (
     <span
       className={`inline-block px-1.5 py-0.5 rounded font-mono text-2xs ${
-        admin ? "text-sienna-300/90 bg-sienna-500/10" : "text-subtle bg-white/[0.05]"
+        admin ? "text-accent bg-accent-soft" : "text-subtle bg-surface-2"
       }`}
     >
       {role}
@@ -148,7 +148,7 @@ export default function TeamPage() {
     <div className="px-6 py-8 max-w-4xl mx-auto animate-slide-up">
       <div className="mb-5">
         <div className="text-2xs uppercase tracking-[0.18em] text-subtle">Access</div>
-        <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">Team</h1>
+        <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-ink">Team</h1>
         <p className="text-sm text-muted mt-2 max-w-lg">
           {activeOrg
             ? `${members.length} ${members.length === 1 ? "member" : "members"} in ${activeOrg.name}.`
@@ -159,10 +159,10 @@ export default function TeamPage() {
 
       {notice ? (
         <div
-          className={`mb-4 flex items-start gap-2 rounded-md border px-3 py-2 text-xs ${
+          className={`mb-4 flex items-start gap-2 rounded-sm border px-3 py-2 text-xs ${
             notice.kind === "ok"
-              ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200"
-              : "border-rose-500/20 bg-rose-500/[0.06] text-rose-200"
+              ? "border-success/20 bg-success/[0.06] text-success"
+              : "border-danger/30 bg-danger/[0.06] text-danger"
           }`}
         >
           {notice.kind === "ok" ? (
@@ -186,13 +186,13 @@ export default function TeamPage() {
           />
           <CardBody>
             <div className="flex items-center gap-2">
-              <code className="flex-1 min-w-0 truncate rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 font-mono text-2xs text-zinc-100">
+              <code className="flex-1 min-w-0 truncate rounded-sm border border-line bg-bg/60 px-3 py-2 font-mono text-2xs text-ink">
                 {inviteLink(issued.token)}
               </code>
               <button
                 onClick={() => void onCopy()}
                 aria-label="Copy invitation link"
-                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] px-2.5 py-2 text-2xs text-muted transition hover:bg-white/[0.05] hover:text-zinc-100"
+                className="inline-flex items-center gap-1 rounded-sm border border-line px-2.5 py-2 text-2xs text-muted transition hover:bg-surface-2 hover:text-ink"
               >
                 {copied ? (
                   <CheckCircle2 className="h-3.5 w-3.5" />
@@ -223,7 +223,7 @@ export default function TeamPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="teammate@company.com"
                   autoComplete="off"
-                  className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50 placeholder:text-subtle"
+                  className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none focus:border-accent/50 placeholder:text-subtle"
                 />
               </label>
               <label className="flex flex-col gap-1.5">
@@ -231,7 +231,7 @@ export default function TeamPage() {
                 <select
                   value={role}
                   onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
-                  className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+                  className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none focus:border-accent/50"
                 >
                   {ROLES.map((r) => (
                     <option key={r} value={r} className="bg-surface">
@@ -243,7 +243,7 @@ export default function TeamPage() {
               <button
                 type="submit"
                 disabled={inviting}
-                className="inline-flex items-center gap-2 rounded-md bg-sienna-500 px-3 py-2 text-sm font-medium text-white transition hover:bg-sienna-400 disabled:opacity-50 disabled:cursor-not-allowed shadow-glow"
+                className="inline-flex items-center gap-2 rounded-sm bg-accent px-3 py-2 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-50 disabled:cursor-not-allowed "
               >
                 {inviting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -265,7 +265,7 @@ export default function TeamPage() {
             isAdmin ? (
               <span
                 title="You can invite"
-                className="inline-flex items-center gap-1 font-mono text-2xs text-sienna-300/90"
+                className="inline-flex items-center gap-1 font-mono text-2xs text-accent"
               >
                 <Shield className="h-3 w-3" /> admin
               </span>
@@ -276,7 +276,7 @@ export default function TeamPage() {
           {orgErr ? (
             <div
               role="alert"
-              className="rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200"
+              className="rounded-sm border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-danger"
             >
               Failed to load organizations: {orgErr}
             </div>
@@ -287,14 +287,14 @@ export default function TeamPage() {
           ) : err ? (
             <div
               role="alert"
-              className="rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200"
+              className="rounded-sm border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-danger"
             >
               Failed to load members: {err}
             </div>
           ) : !activeOrg ? (
             <div className="py-6 text-center">
               <Users className="h-6 w-6 text-subtle mx-auto" />
-              <p className="mt-3 text-sm text-zinc-200">No organization selected.</p>
+              <p className="mt-3 text-sm text-ink">No organization selected.</p>
               <p className="mt-1 text-2xs text-subtle">
                 Your account is not a member of any organization yet.
               </p>
@@ -302,7 +302,7 @@ export default function TeamPage() {
           ) : members.length === 0 ? (
             <div className="py-6 text-center">
               <Users className="h-6 w-6 text-subtle mx-auto" />
-              <p className="mt-3 text-sm text-zinc-200">No members in this organization.</p>
+              <p className="mt-3 text-sm text-ink">No members in this organization.</p>
               <p className="mt-1 text-2xs text-subtle">
                 {isAdmin
                   ? "Use the invitation form above to add someone."
@@ -310,11 +310,11 @@ export default function TeamPage() {
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-white/[0.04]">
+            <ul className="divide-y divide-line">
               {members.map((m) => (
                 <li key={m.user_id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm text-zinc-100 truncate">
+                    <p className="text-sm text-ink truncate">
                       {m.full_name ?? m.email}
                     </p>
                     <p className="text-2xs text-subtle truncate">{m.email}</p>

@@ -5,19 +5,27 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        bg: "var(--bg)",
-        surface: "var(--surface)",
-        "surface-2": "var(--surface-2)",
-        paper: "var(--paper)",
-        "paper-ink": "var(--paper-ink)",
-        muted: "var(--muted)",
-        subtle: "var(--subtle)",
+        // Surfaces
+        bg: "rgb(var(--bg) / <alpha-value>)",
+        surface: "rgb(var(--surface) / <alpha-value>)",
+        "surface-2": "rgb(var(--surface-2) / <alpha-value>)",
+        // Type
+        ink: "rgb(var(--text) / <alpha-value>)",
+        muted: "rgb(var(--muted) / <alpha-value>)",
+        subtle: "rgb(var(--subtle) / <alpha-value>)",
+        // Hairlines
+        line: "rgb(var(--border) / <alpha-value>)",
+        "line-strong": "rgb(var(--border-strong) / <alpha-value>)",
+        // Accent
         accent: {
-          DEFAULT: "var(--accent)",
-          hover: "var(--accent-hover)",
-          soft: "var(--accent-soft)",
+          DEFAULT: "rgb(var(--accent) / <alpha-value>)",
+          hover: "rgb(var(--accent-hover) / <alpha-value>)",
+          soft: "rgb(var(--accent-soft) / <alpha-value>)",
         },
-        sienna: { 400: "#db8b5f", 500: "#c97a4e", 600: "#a85f37" },
+        // Status
+        success: "rgb(var(--success) / <alpha-value>)",
+        warning: "rgb(var(--warning) / <alpha-value>)",
+        danger: "rgb(var(--error) / <alpha-value>)",
       },
       fontFamily: {
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
@@ -26,7 +34,8 @@ const config: Config = {
       },
       fontSize: { '2xs': ['0.6875rem', { lineHeight: '1rem' }] },
       boxShadow: {
-        glow: '0 0 0 1px rgba(245,222,179,0.06), 0 8px 24px -8px rgba(0,0,0,0.5)',
+        // A single hairline-lift for raised surfaces. No glow.
+        lift: '0 1px 2px rgba(36, 35, 33, 0.04)',
       },
       animation: {
         'pulse-dot': 'pulseDot 1.6s ease-in-out infinite',

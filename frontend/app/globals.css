@@ -2,49 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-/* "Research Lab" — Anthropic Console feel: warm dark, serif headings, sienna accents */
+/* Minimal Japanese editorial / premium document workspace.
+   Off-white paper, charcoal type, hairline borders, one restrained vermilion.
+   Light theme only, flat surfaces, no gradients and no glow.
+
+   Tokens are stored as space-separated RGB channels rather than hex so that
+   Tailwind's `/opacity` modifiers (e.g. `border-danger/30`) can compose an alpha
+   onto them -- with a plain `var(--x)` color Tailwind v3 discards the modifier
+   and renders the color fully opaque. Refer to a token in CSS as
+   `rgb(var(--token) / <alpha>)`. Intended hex values are noted per token. */
 :root {
-  color-scheme: dark;
-  --bg: #1a1410;
-  --surface: #221b16;
-  --surface-2: #2a221c;
-  --paper: #f5efe6;
-  --paper-ink: #2d241d;
-  --border: rgba(245, 222, 179, 0.07);
-  --border-strong: rgba(245, 222, 179, 0.14);
-  --text: #f0e6d6;
-  --muted: #c2a78a;
-  --subtle: #8a7560;
-  --accent: #c97a4e;        /* sienna */
-  --accent-hover: #db8b5f;
-  --accent-soft: rgba(201, 122, 78, 0.16);
-  --emerald: #67c39a;
+  color-scheme: light;
+
+  --bg: 247 245 240;            /* #F7F5F0 */
+  --surface: 255 253 248;       /* #FFFDF8 */
+  --surface-2: 241 238 231;     /* #F1EEE7 */
+
+  --text: 36 35 33;             /* #242321 */
+  --muted: 111 107 99;          /* #6F6B63 */
+  --subtle: 154 149 139;        /* #9A958B */
+
+  --border: 221 217 208;        /* #DDD9D0 */
+  --border-strong: 201 196 186; /* #C9C4BA */
+
+  --accent: 183 71 42;          /* #B7472A */
+  --accent-hover: 150 58 34;    /* #963A22 */
+  --accent-soft: 242 225 218;   /* #F2E1DA */
+
+  --success: 79 118 88;         /* #4F7658 */
+  --warning: 154 106 40;        /* #9A6A28 */
+  --error: 163 61 50;           /* #A33D32 */
 }
 
 html, body {
   height: 100%;
-  background: var(--bg);
-  background-image:
-    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(201, 122, 78, 0.15), transparent),
-    radial-gradient(ellipse 50% 40% at 100% 100%, rgba(102, 64, 36, 0.12), transparent);
-  background-attachment: fixed;
-  color: var(--text);
+  background: rgb(var(--bg));
+  color: rgb(var(--text));
   font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
-  letter-spacing: -0.008em;
+  letter-spacing: -0.006em;
 }
 
 .font-serif {
   font-family: 'Charter', 'Georgia', 'Iowan Old Style', 'Palatino', ui-serif, serif;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.010em;
 }
 
-* { border-color: var(--border); }
-::selection { background: rgba(201, 122, 78, 0.4); color: #fff5e6; }
+* { border-color: rgb(var(--border)); }
+
+::selection { background: rgb(var(--accent-soft)); color: rgb(var(--accent)); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(245,222,179,0.07); border-radius: 999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(245,222,179,0.14); }
+::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgb(var(--border-strong)); }
 
 /* Citation markers — superscript footnote style */
 .citation-marker {
@@ -53,11 +63,11 @@ html, body {
   height: 1rem;
   min-width: 1rem;
   padding: 0 0.3rem;
-  border-radius: 0.25rem;
+  border-radius: 0.15rem;
   font-size: 0.6875rem;
   font-weight: 600;
-  background: var(--accent-soft);
-  color: var(--accent-hover);
+  background: rgb(var(--accent-soft));
+  color: rgb(var(--accent));
   cursor: pointer;
   margin: 0 0.12rem;
   vertical-align: 2px;
@@ -65,4 +75,9 @@ html, body {
   transition: background 120ms;
   font-family: 'Inter', sans-serif;
 }
-.citation-marker:hover { background: rgba(201, 122, 78, 0.32); }
+.citation-marker:hover { background: rgb(var(--border)); }
+.citation-marker[data-unresolved='true'] {
+  background: transparent;
+  color: rgb(var(--error));
+  box-shadow: inset 0 0 0 1px rgb(var(--error));
+}

@@ -112,7 +112,7 @@ export function OrgSwitcher({ user, onSwitched }: Props) {
         <button
           title={user.email}
           aria-label={`Organization: ${activeOrg?.name ?? "none selected"}. Switch organization`}
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-2xs text-muted transition hover:bg-white/[0.05] hover:text-zinc-100"
+          className="hidden sm:inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-2xs text-muted transition hover:bg-surface-2 hover:text-ink"
         >
           <Building2 className="h-3 w-3" />
           {activeOrg?.name ?? "Select organization"}
@@ -123,7 +123,7 @@ export function OrgSwitcher({ user, onSwitched }: Props) {
         <Popover.Content
           sideOffset={6}
           align="end"
-          className="z-50 w-64 rounded-lg border border-white/[0.06] bg-surface p-1 shadow-glow"
+          className="z-50 w-64 rounded-sm border border-line bg-surface p-1 shadow-lift"
         >
           <div className="px-2.5 py-1.5 text-2xs uppercase tracking-[0.18em] text-subtle">
             Organizations
@@ -138,17 +138,17 @@ export function OrgSwitcher({ user, onSwitched }: Props) {
                 role="menuitem"
                 aria-current={selected}
                 className={clsx(
-                  "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                  "flex w-full items-center gap-2 rounded-sm px-2.5 py-1.5 text-left text-sm transition-colors",
                   "disabled:opacity-60",
                   selected
-                    ? "text-zinc-50 bg-white/[0.05]"
-                    : "text-muted hover:bg-white/[0.03] hover:text-zinc-100",
+                    ? "text-ink bg-surface-2"
+                    : "text-muted hover:bg-surface-2 hover:text-ink",
                 )}
               >
                 {switchingId === o.id ? (
                   <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : selected ? (
-                  <Check className="h-3.5 w-3.5 shrink-0 text-sienna-400" />
+                  <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
                 ) : (
                   <Building2 className="h-3.5 w-3.5 shrink-0 text-subtle" />
                 )}
@@ -160,7 +160,7 @@ export function OrgSwitcher({ user, onSwitched }: Props) {
           {err ? (
             <div
               role="alert"
-              className="mt-1 flex items-start gap-1.5 rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-2.5 py-1.5 text-2xs text-rose-200"
+              className="mt-1 flex items-start gap-1.5 rounded-sm border border-danger/30 bg-danger/[0.06] px-2.5 py-1.5 text-2xs text-danger"
             >
               <AlertCircle className="mt-px h-3 w-3 shrink-0" />
               <span>{err}</span>

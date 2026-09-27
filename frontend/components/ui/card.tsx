@@ -10,10 +10,10 @@ export function Card({
   return (
     <div
       className={clsx(
-        "rounded-lg bg-surface/70 backdrop-blur-sm",
-        "border border-white/[0.06]",
-        "shadow-glow",
-        hoverable && "transition-colors hover:border-white/[0.12]",
+        "rounded-sm bg-surface",
+        "border border-line",
+        "shadow-lift",
+        hoverable && "transition-colors hover:border-line-strong",
         className,
       )}
       {...props}
@@ -25,9 +25,9 @@ export function Card({
 
 export function CardHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between px-5 pt-4 pb-3 border-b border-white/[0.04]">
+    <div className="flex items-start justify-between px-5 pt-4 pb-3 border-b border-line">
       <div>
-        <h3 className="font-serif text-base font-medium tracking-tight text-zinc-50">{title}</h3>
+        <h3 className="font-serif text-base font-medium tracking-tight text-ink">{title}</h3>
         {subtitle ? <p className="text-2xs text-subtle mt-0.5">{subtitle}</p> : null}
       </div>
       {action}

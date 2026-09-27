@@ -166,10 +166,10 @@ export function Chat() {
       <div className="space-y-5 min-w-0">
         {phase === "idle" && !answer ? (
           <div className="text-center py-12">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-sienna-500/30 bg-sienna-500/10 mb-5">
-              <BookMarked className="h-5 w-5 text-sienna-400" />
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-line-strong bg-accent-soft mb-5">
+              <BookMarked className="h-5 w-5 text-accent" />
             </div>
-            <h1 className="font-serif text-3xl font-medium tracking-tight text-zinc-50">
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-ink">
               Read the literature, faster.
             </h1>
             <p className="text-sm text-muted mt-2 max-w-md mx-auto leading-relaxed">
@@ -181,7 +181,7 @@ export function Chat() {
                 <button
                   key={q}
                   onClick={() => submit(null, q)}
-                  className="rounded-full border border-white/[0.08] bg-white/[0.02] px-3.5 py-1.5 text-xs text-muted hover:border-sienna-500/40 hover:text-zinc-100 hover:bg-sienna-500/[0.06] transition"
+                  className="rounded-sm border border-line bg-surface-2 px-3.5 py-1.5 text-xs text-muted hover:border-accent/40 hover:text-ink hover:bg-accent/[0.06] transition"
                 >
                   {q}
                 </button>
@@ -191,17 +191,17 @@ export function Chat() {
         ) : null}
 
         {question ? (
-          <div className="border-l-2 border-sienna-500/40 pl-4 py-1">
+          <div className="border-l-2 border-accent/40 pl-4 py-1">
             <div className="text-2xs uppercase tracking-[0.15em] text-subtle mb-1">Inquiry</div>
-            <div className="font-serif text-lg text-zinc-100 leading-snug">{question}</div>
+            <div className="font-serif text-lg text-ink leading-snug">{question}</div>
           </div>
         ) : null}
 
         {error ? (
-          <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
+          <div className="rounded-sm border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger">
             {error}
             {phase === "error" && answer ? (
-              <span className="block mt-1 text-2xs text-rose-300/70">
+              <span className="block mt-1 text-2xs text-danger/70">
                 The partial answer above was cut short. The full exchange is saved in
                 History.
               </span>
@@ -214,26 +214,26 @@ export function Chat() {
             <CardBody className="space-y-3">
               {phase === "retrieving" ? (
                 <div className="text-sm text-subtle flex items-center gap-2">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-sienna-400" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />
                   <span>Searching the corpus · BM25 ∪ pgvector ANN · RRF fusion</span>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 text-2xs uppercase tracking-[0.15em] text-subtle pb-1">
                   {phase === "error" ? (
-                    <AlertCircle className="h-3 w-3 text-rose-400" />
+                    <AlertCircle className="h-3 w-3 text-danger" />
                   ) : (
-                    <Quote className="h-3 w-3 text-sienna-400" />
+                    <Quote className="h-3 w-3 text-accent" />
                   )}
                   {phase === "error" ? "Incomplete answer" : "Grounded answer"}
                 </div>
               )}
-              <div className="font-serif text-[15.5px] leading-[1.75] text-zinc-100">
+              <div className="font-serif text-[15.5px] leading-[1.75] text-ink">
                 <AnswerText text={answer} citations={citations} />
               </div>
               {phase !== "retrieving" && (answer || latencyMs !== null) ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 border-t border-white/[0.06] text-2xs text-subtle">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 border-t border-line text-2xs text-subtle">
                   {groundedPct !== null ? (
-                    <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 text-success">
                       <ShieldCheck className="h-3 w-3" /> {groundedCount}/{grounding.length} claims grounded
                       <span className="text-subtle">({groundedPct.toFixed(0)}%)</span>
                     </span>
@@ -246,8 +246,8 @@ export function Chat() {
               ) : null}
             </CardBody>
             {grounding.length > 0 ? (
-              <details className="border-t border-white/[0.06] px-5 py-3 text-2xs text-subtle">
-                <summary className="cursor-pointer hover:text-zinc-200 inline-flex items-center gap-1">
+              <details className="border-t border-line px-5 py-3 text-2xs text-subtle">
+                <summary className="cursor-pointer hover:text-ink inline-flex items-center gap-1">
                   Per-claim grounding breakdown
                 </summary>
                 <div className="mt-3"><GroundingMeter scores={grounding} /></div>
@@ -257,8 +257,8 @@ export function Chat() {
         )}
 
         <form onSubmit={(e) => submit(e)} className="sticky bottom-4 mt-6">
-          <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-surface/95 px-3 py-2 backdrop-blur-xl shadow-glow">
-            <Sparkles className="h-4 w-4 text-sienna-400" />
+          <div className="flex items-center gap-2 rounded-sm border border-line bg-surface px-3 py-2  ">
+            <Sparkles className="h-4 w-4 text-accent" />
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -269,7 +269,7 @@ export function Chat() {
             <button
               type="submit"
               disabled={!input.trim() || isLoading}
-              className="inline-flex items-center gap-1.5 rounded-md bg-sienna-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-sienna-400 disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent-soft disabled:opacity-40"
             >
               {isLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               Inquire

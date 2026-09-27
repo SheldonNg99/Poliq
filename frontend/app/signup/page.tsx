@@ -43,16 +43,15 @@ export default function SignupPage() {
       <div className="w-full max-w-sm">
         <div className="flex items-center justify-center gap-2.5 mb-8">
           <div className="relative">
-            <div className="absolute inset-0 rounded-lg bg-gradient-to-br from-sienna-400 to-sienna-600 blur-sm opacity-40" />
-            <div className="relative flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-sienna-400 to-sienna-600">
+            <div className="relative flex h-8 w-8 items-center justify-center rounded-sm bg-accent">
               <FlaskConical className="h-4 w-4 text-white" />
             </div>
           </div>
-          <span className="font-serif text-lg font-medium tracking-tight text-zinc-50">Poliq</span>
+          <span className="font-serif text-lg font-medium tracking-tight text-ink">Poliq</span>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] bg-surface/60 p-6">
-          <h1 className="text-base font-medium text-zinc-50 mb-1">Create your workspace</h1>
+        <div className="rounded-sm border border-line bg-surface p-6">
+          <h1 className="text-base font-medium text-ink mb-1">Create your workspace</h1>
           <p className="text-xs text-muted mb-5">You become the admin of a new organization.</p>
 
           <form onSubmit={onSubmit} className="flex flex-col gap-3">
@@ -64,7 +63,7 @@ export default function SignupPage() {
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
                 placeholder="Acme Research"
-                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-subtle focus:border-sienna-500/50"
+                className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-subtle focus:border-accent/50"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -74,7 +73,7 @@ export default function SignupPage() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 autoComplete="name"
-                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+                className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none focus:border-accent/50"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -85,7 +84,7 @@ export default function SignupPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+                className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none focus:border-accent/50"
               />
             </label>
             <label className="flex flex-col gap-1.5">
@@ -97,15 +96,15 @@ export default function SignupPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="rounded-md border border-white/[0.06] bg-bg/60 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-sienna-500/50"
+                className="rounded-sm border border-line bg-bg/60 px-3 py-2 text-sm text-ink outline-none focus:border-accent/50"
               />
               {tooShort && (
-                <span className="text-2xs text-amber-300">Must be at least {MIN_PASSWORD} characters.</span>
+                <span className="text-2xs text-warning">Must be at least {MIN_PASSWORD} characters.</span>
               )}
             </label>
 
             {error && (
-              <p role="alert" className="text-2xs text-red-300">
+              <p role="alert" className="text-2xs text-danger">
                 {error}
               </p>
             )}
@@ -113,7 +112,7 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-1 rounded-md bg-sienna-500/90 px-3 py-2 text-sm font-medium text-white transition hover:bg-sienna-500 disabled:opacity-50"
+              className="mt-1 rounded-sm bg-accent px-3 py-2 text-sm font-medium text-white transition hover:bg-accent-hover disabled:opacity-50"
             >
               {busy ? "Creating…" : "Create account"}
             </button>
@@ -122,7 +121,7 @@ export default function SignupPage() {
 
         <p className="mt-4 text-center text-2xs text-muted">
           Already have an account?{" "}
-          <Link href="/login" className="text-sienna-300 hover:text-sienna-200">
+          <Link href="/login" className="text-accent hover:text-accent">
             Sign in
           </Link>
         </p>

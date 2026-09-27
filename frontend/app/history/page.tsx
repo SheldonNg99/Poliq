@@ -48,8 +48,8 @@ function authorName(user: InquiryUserOut): string {
 
 function statusStyle(status: string) {
   return status === "complete"
-    ? "text-emerald-300/90 bg-emerald-500/10"
-    : "text-rose-300/90 bg-rose-500/10";
+    ? "text-success bg-success/10"
+    : "text-danger bg-danger/10";
 }
 
 export default function HistoryPage() {
@@ -108,7 +108,7 @@ export default function HistoryPage() {
     <div className="px-6 py-8 max-w-6xl mx-auto animate-slide-up">
       <div className="mb-1">
         <div className="text-2xs uppercase tracking-[0.18em] text-subtle">Inquiry log</div>
-        <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">
+        <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-ink">
           History
         </h1>
         <p className="text-sm text-muted mt-2 max-w-lg">
@@ -119,7 +119,7 @@ export default function HistoryPage() {
       </div>
 
       {err ? (
-        <div className="mt-5 rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200">
+        <div className="mt-5 rounded-sm border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-danger">
           Failed to load the inquiry log: {err}
         </div>
       ) : loading ? (
@@ -127,9 +127,9 @@ export default function HistoryPage() {
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading inquiries…
         </div>
       ) : items.length === 0 ? (
-        <div className="mt-8 rounded-lg border border-white/[0.06] bg-surface/40 px-5 py-10 text-center">
+        <div className="mt-8 rounded-sm border border-line bg-surface-2 px-5 py-10 text-center">
           <HistoryIcon className="h-6 w-6 text-subtle mx-auto" />
-          <p className="mt-3 text-sm text-zinc-200">No inquiries yet.</p>
+          <p className="mt-3 text-sm text-ink">No inquiries yet.</p>
           <p className="mt-1 text-2xs text-subtle">
             Ask a question in the Lab and it will be recorded here.
           </p>
@@ -144,10 +144,10 @@ export default function HistoryPage() {
                   key={it.id}
                   onClick={() => setSelectedId(it.id)}
                   aria-current={selected}
-                  className={`block w-full text-left rounded-lg border px-4 py-3.5 transition-colors ${
+                  className={`block w-full text-left rounded-sm border px-4 py-3.5 transition-colors ${
                     selected
-                      ? "border-sienna-500/40 bg-sienna-500/[0.07]"
-                      : "border-white/[0.06] bg-surface/60 hover:border-white/[0.12]"
+                      ? "border-accent/40 bg-accent/[0.07]"
+                      : "border-line bg-surface hover:border-line-strong"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-1.5">
@@ -161,7 +161,7 @@ export default function HistoryPage() {
                     </span>
                   </div>
 
-                  <p className="font-serif text-sm text-zinc-100 leading-snug line-clamp-2">
+                  <p className="font-serif text-sm text-ink leading-snug line-clamp-2">
                     {it.query}
                   </p>
 
@@ -194,9 +194,9 @@ export default function HistoryPage() {
 
           <div className="min-w-0">
             {!selectedId ? (
-              <div className="rounded-lg border border-white/[0.06] bg-surface/40 px-5 py-12 text-center lg:sticky lg:top-20">
+              <div className="rounded-sm border border-line bg-surface-2 px-5 py-12 text-center lg:sticky lg:top-20">
                 <MessageSquare className="h-6 w-6 text-subtle mx-auto" />
-                <p className="mt-3 text-sm text-zinc-200">Select an inquiry.</p>
+                <p className="mt-3 text-sm text-ink">Select an inquiry.</p>
                 <p className="mt-1 text-2xs text-subtle">
                   The full answer, its sources and its grounding breakdown appear here.
                 </p>
@@ -206,7 +206,7 @@ export default function HistoryPage() {
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading inquiry…
               </div>
             ) : detailErr ? (
-              <div className="rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200">
+              <div className="rounded-sm border border-danger/30 bg-danger/[0.06] px-4 py-3 text-sm text-danger">
                 Failed to load this inquiry: {detailErr}
               </div>
             ) : detail ? (
@@ -234,19 +234,19 @@ function InquiryDetail({
 
   return (
     <div className="space-y-4">
-      <div className="border-l-2 border-sienna-500/40 pl-4 py-1">
+      <div className="border-l-2 border-accent/40 pl-4 py-1">
         <div className="flex items-start justify-between gap-3 mb-1">
           <div className="text-2xs uppercase tracking-[0.15em] text-subtle">Inquiry</div>
           <button
             onClick={onClose}
             aria-label="Close inquiry"
-            className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-subtle hover:text-zinc-200 hover:bg-white/[0.05]"
+            className="shrink-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-subtle hover:text-ink hover:bg-surface-2"
           >
             <X className="h-3 w-3" />
             Close
           </button>
         </div>
-        <div className="font-serif text-lg text-zinc-100 leading-snug">{detail.query}</div>
+        <div className="font-serif text-lg text-ink leading-snug">{detail.query}</div>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-2xs text-subtle">
@@ -271,13 +271,13 @@ function InquiryDetail({
       </div>
 
       {failed ? (
-        <div className="rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2.5 text-xs text-rose-200">
+        <div className="rounded-sm border border-danger/30 bg-danger/[0.06] px-3 py-2.5 text-xs text-danger">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
             <div className="min-w-0">
               <p>This inquiry did not complete.</p>
               {detail.error ? (
-                <p className="mt-1 font-mono text-2xs break-words text-rose-300/90">
+                <p className="mt-1 font-mono text-2xs break-words text-danger">
                   {detail.error}
                 </p>
               ) : null}
@@ -290,15 +290,15 @@ function InquiryDetail({
         <Card>
           <CardBody className="space-y-3">
             <div className="flex items-center gap-2 text-2xs uppercase tracking-[0.15em] text-subtle">
-              <CheckCircle2 className="h-3 w-3 text-sienna-400" />
+              <CheckCircle2 className="h-3 w-3 text-accent" />
               Answer
             </div>
-            <div className="font-serif text-[15.5px] leading-[1.75] text-zinc-100">
+            <div className="font-serif text-[15.5px] leading-[1.75] text-ink">
               <AnswerText text={detail.answer} citations={detail.citations} />
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 border-t border-white/[0.06] text-2xs text-subtle">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 border-t border-line text-2xs text-subtle">
               {groundedPct !== null ? (
-                <span className="inline-flex items-center gap-1 text-emerald-300">
+                <span className="inline-flex items-center gap-1 text-success">
                   <ShieldCheck className="h-3 w-3" />
                   {detail.grounded_count}/{detail.grounding_count} claims grounded
                   <span className="text-subtle">({groundedPct.toFixed(0)}%)</span>
@@ -310,8 +310,8 @@ function InquiryDetail({
             </div>
           </CardBody>
           {detail.grounding.length > 0 ? (
-            <details className="border-t border-white/[0.06] px-5 py-3 text-2xs text-subtle">
-              <summary className="cursor-pointer hover:text-zinc-200 inline-flex items-center gap-1">
+            <details className="border-t border-line px-5 py-3 text-2xs text-subtle">
+              <summary className="cursor-pointer hover:text-ink inline-flex items-center gap-1">
                 Per-claim grounding breakdown
               </summary>
               <div className="mt-3">
@@ -321,7 +321,7 @@ function InquiryDetail({
           ) : null}
         </Card>
       ) : failed ? null : (
-        <div className="rounded-lg border border-white/[0.06] bg-surface/60 px-5 py-6 text-2xs text-subtle text-center">
+        <div className="rounded-sm border border-line bg-surface px-5 py-6 text-2xs text-subtle text-center">
           No answer was recorded for this inquiry.
         </div>
       )}
