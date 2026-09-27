@@ -6,7 +6,9 @@ side, so "logout" clears the cookie and "deactivate" is handled in
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy import func, select
 
 from rag.api.deps import CurrentUser, DbSession
@@ -17,6 +19,7 @@ from rag.models import Organization, OrgMember, User
 from rag.retrieval.scope import ADMIN_ROLE
 from rag.schemas import LoginIn, OrgOut, RegisterIn, UserOut
 
+limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # Deliberately identical for "no such user" and "wrong password" so the
@@ -25,6 +28,16 @@ _BAD_CREDENTIALS = HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Invalid email or password",
 )
+
+
+def _register_limit() -> str:
+    """Dynamic rate limit for registration, evaluated per-request."""
+    return f"{settings.rate_limit_register_per_hour}/hour"
+
+
+def _login_limit() -> str:
+    """Dynamic rate limit for login, evaluated per-request."""
+    return f"{settings.rate_limit_login_per_10min}/10minutes"
 
 
 def _user_out(user: User, org: Organization) -> UserOut:
@@ -69,7 +82,10 @@ def _clear_auth_cookie(response: Response) -> None:
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
 )
-async def register(payload: RegisterIn, response: Response, session: DbSession) -> UserOut:
+@limiter.limit(_register_limit)
+async def register(
+    request: Request, payload: RegisterIn, response: Response, session: DbSession
+) -> UserOut:
     email = payload.email.strip().lower()
     existing = await session.execute(select(User.id).where(func.lower(User.email) == email))
     if existing.scalar_one_or_none() is not None:
@@ -103,7 +119,8 @@ async def register(payload: RegisterIn, response: Response, session: DbSession) 
 
 
 @router.post("/login", response_model=UserOut)
-async def login(payload: LoginIn, response: Response, session: DbSession) -> UserOut:
+@limiter.limit(_login_limit)
+async def login(request: Request, payload: LoginIn, response: Response, session: DbSession) -> UserOut:
     result = await session.execute(
         select(User).where(func.lower(User.email) == payload.email.strip().lower())
     )

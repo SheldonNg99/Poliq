@@ -6,9 +6,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 
 from rag import __version__
 from rag.api import auth as auth_routes
@@ -58,6 +59,28 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Register slowapi's rate limiter and a custom exception handler that includes Retry-After.
+app.state.limiter = auth_routes.limiter
+
+
+def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:
+    """Custom rate limit handler that includes Retry-After header."""
+    import time
+
+    response = JSONResponse({"error": f"Rate limit exceeded: {exc.detail}"}, status_code=429)
+    # Inject slowapi's standard rate limit headers
+    if hasattr(request.state, "view_rate_limit"):
+        response = request.app.state.limiter._inject_headers(response, request.state.view_rate_limit)
+        # Add Retry-After header: number of seconds until the rate limit resets
+        limit_item, _ = request.state.view_rate_limit
+        if limit_item and hasattr(limit_item, "reset_at"):
+            retry_after = max(1, int(limit_item.reset_at - time.time()))
+            response.headers["Retry-After"] = str(retry_after)
+    return response
+
+
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 
 @app.middleware("http")

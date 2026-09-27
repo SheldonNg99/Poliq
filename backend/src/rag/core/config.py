@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # Set to true once served over HTTPS so the cookie is not sent in the clear.
     auth_cookie_secure: bool = Field(default=False)
 
+    # Rate limiting for public auth endpoints (IP-based, in-memory).
+    rate_limit_register_per_hour: int = Field(default=5)
+    rate_limit_login_per_10min: int = Field(default=10)
+
     chunk_size_tokens: int = Field(default=512)
     chunk_overlap_tokens: int = Field(default=64)
     retrieve_top_k_bm25: int = Field(default=20)

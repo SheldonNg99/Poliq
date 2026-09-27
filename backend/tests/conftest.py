@@ -12,6 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 os.environ.setdefault("ANTHROPIC_API_KEY", "test")
 os.environ.setdefault("OPENAI_API_KEY", "test")
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://rag:rag@localhost:5432/rag_test")
+# Set high rate limits for tests so most tests don't hit them, except the specific rate limit tests
+os.environ.setdefault("RATE_LIMIT_REGISTER_PER_HOUR", "1000")
+os.environ.setdefault("RATE_LIMIT_LOGIN_PER_10MIN", "1000")
 
 
 def _test_db_url() -> str:
