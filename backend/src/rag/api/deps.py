@@ -56,3 +56,21 @@ async def get_current_user(
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
 DbSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def require_admin(user: CurrentUser) -> User:
+    """Reject any signed-in user without the `admin` role.
+
+    Reuses the existing `role` column and its CHECK constraint; there is no
+    separate permission table. Authorization is always *within the user's own
+    organization* — this gates a capability, not a tenant.
+    """
+    if user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin role required",
+        )
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]

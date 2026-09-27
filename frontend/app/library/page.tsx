@@ -1,129 +1,134 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
   ExternalLink,
   Search,
-  Filter,
+  Upload,
   FileText,
   Layers,
-  Calendar,
   Plus,
+  Loader2,
+  Trash2,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
+import {
+  deletePaper,
+  fetchPapers,
+  me,
+  uploadPaper,
+  type PaperOut,
+  type UploadProgress,
+  type UserOut,
+} from "@/lib/api";
 
-const PAPERS = [
-  {
-    arxiv_id: "2401.12345",
-    title: "Hybrid Retrieval with Reciprocal Rank Fusion for Dense and Sparse Search",
-    authors: "L. Chen, A. Patel, M. Suzuki",
-    category: "cs.IR",
-    published: "Jan 18, 2024",
-    chunks: 4,
-    avg_chars: 248,
-    abstract:
-      "We study reciprocal rank fusion (RRF) as a parameter-free combiner of lexical BM25 and dense vector retrieval. Across BEIR benchmarks, RRF with k=60 outperforms either retriever alone by 4.2 nDCG@10 on average.",
-    tags: ["retrieval", "hybrid", "rrf"],
-  },
-  {
-    arxiv_id: "2402.67890",
-    title: "Citation-Grounded Generation: Reducing Hallucination in Retrieval-Augmented QA",
-    authors: "R. Okafor, J. Lindgren, S. Park",
-    category: "cs.CL",
-    published: "Feb 22, 2024",
-    chunks: 4,
-    avg_chars: 213,
-    abstract:
-      "A constrained decoding scheme that forces LLMs to attribute each generated claim to a retrieved chunk. Faithfulness as measured by RAGAS rises from 0.71 to 0.94 with minimal latency overhead.",
-    tags: ["faithfulness", "ragas", "citations"],
-  },
-  {
-    arxiv_id: "2403.11111",
-    title: "Chunking Strategies for Long-Document Question Answering",
-    authors: "T. Ahmed, K. Volkov",
-    category: "cs.CL",
-    published: "Mar 7, 2024",
-    chunks: 4,
-    avg_chars: 196,
-    abstract:
-      "We compare fixed-size, sentence-boundary, and semantic chunking across scientific papers and legal contracts. Semantic chunking helps on legal text but offers no measurable gain on scientific papers under a 512-token budget.",
-    tags: ["chunking", "legal", "long-doc"],
-  },
-  {
-    arxiv_id: "2403.18472",
-    title: "Cross-Encoder Reranking is Not Free: A Latency Analysis for Production RAG",
-    authors: "M. Friedman, P. Olusola",
-    category: "cs.IR",
-    published: "Mar 24, 2024",
-    chunks: 5,
-    avg_chars: 224,
-    abstract:
-      "Cross-encoder reranking adds 80–120ms on commodity GPUs at k=20 and 2–5x dollar cost. We propose a confidence-gated rerank that skips ~62% of queries with no measurable nDCG@5 loss.",
-    tags: ["rerank", "latency", "cost"],
-  },
-  {
-    arxiv_id: "2404.02208",
-    title: "On the Sensitivity of Dense Retrievers to Prompt Phrasing",
-    authors: "Y. Sasaki, R. Banerjee, J. Whittaker",
-    category: "cs.CL",
-    published: "Apr 2, 2024",
-    chunks: 6,
-    avg_chars: 188,
-    abstract:
-      "Small surface-form changes in query phrasing (e.g. \"explain X\" vs \"what is X\") move Recall@10 by up to 9 points on out-of-domain BEIR subsets. We characterize a fingerprinting probe and suggest mitigations.",
-    tags: ["retrieval", "robustness", "evaluation"],
-  },
-  {
-    arxiv_id: "2405.30912",
-    title: "HyDE Revisited: When Hypothetical Documents Help (and Hurt)",
-    authors: "E. Marchetti, C. Lapointe",
-    category: "cs.IR",
-    published: "May 12, 2024",
-    chunks: 5,
-    avg_chars: 207,
-    abstract:
-      "Hypothetical document embeddings improve out-of-domain Recall@5 by 6–11 points but hurt in-domain by 1.4 points. Domain-detection gating recovers most of the win without the loss.",
-    tags: ["hyde", "out-of-domain", "embedding"],
-  },
-  {
-    arxiv_id: "2406.04877",
-    title: "Long-Context vs Retrieval: A Cost–Quality Pareto Study",
-    authors: "B. Niemi, T. Adesanya",
-    category: "cs.CL",
-    published: "Jun 8, 2024",
-    chunks: 7,
-    avg_chars: 241,
-    abstract:
-      "Across 14 QA datasets, long-context (200k tokens) wins on multi-hop tasks but loses on retrieval-shaped tasks by 4 nDCG@10 — at 8× the cost. Hybrid prompting recovers parity at 2.1× cost.",
-    tags: ["long-context", "cost", "pareto"],
-  },
-  {
-    arxiv_id: "2407.21118",
-    title: "Faithfulness as a Decoder: A Reranker That Optimizes Citation Coverage",
-    authors: "G. Hartmann, S. Pillai",
-    category: "cs.CL",
-    published: "Jul 18, 2024",
-    chunks: 5,
-    avg_chars: 219,
-    abstract:
-      "We reframe reranking as faithfulness maximization, training a small cross-encoder to predict per-claim grounding. Outperforms standard ms-marco rerankers by 3.8 RAGAS-faithfulness points.",
-    tags: ["rerank", "faithfulness", "training"],
-  },
-  {
-    arxiv_id: "2408.05201",
-    title: "BM25 Is Still a Tough Baseline in 2024",
-    authors: "K. Yeoh, A. Vargas, C. Wilkes",
-    category: "cs.IR",
-    published: "Aug 4, 2024",
-    chunks: 4,
-    avg_chars: 195,
-    abstract:
-      "A 2024 audit of MS-MARCO, BEIR-14, and 6 enterprise datasets finds that tuned BM25 beats off-the-shelf dense retrievers on 9 / 20 splits — including 3 of the most-cited enterprise benchmarks.",
-    tags: ["bm25", "baseline", "audit"],
-  },
-];
+/** Ingestion is synchronous, so cap the wait; the server owns the real work. */
+const UPLOAD_TIMEOUT_MS = 180_000;
+
+const STATUS_STYLES: Record<string, { label: string; className: string }> = {
+  ready: { label: "ready", className: "text-emerald-300/90 bg-emerald-500/10" },
+  pending: { label: "pending", className: "text-amber-300/90 bg-amber-500/10" },
+  processing: { label: "processing", className: "text-sienna-300/90 bg-sienna-500/10" },
+  failed: { label: "failed", className: "text-rose-300/90 bg-rose-500/10" },
+};
+
+function formatDate(value: string | null): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+/** Chunks have no arXiv id, so fall back to the filename for a stable identity. */
+function sourceLabel(p: PaperOut): string {
+  if (p.arxiv_id) return `arXiv:${p.arxiv_id}`;
+  return p.filename ?? "upload";
+}
 
 export default function LibraryPage() {
-  const totalChunks = PAPERS.reduce((s, p) => s + p.chunks, 0);
+  const [papers, setPapers] = useState<PaperOut[]>([]);
+  const [user, setUser] = useState<UserOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [progress, setProgress] = useState<UploadProgress | null>(null);
+  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const isAdmin = user?.role === "admin";
+
+  const load = useCallback(async () => {
+    try {
+      setPapers(await fetchPapers());
+      setErr(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    me().then(setUser);
+  }, [load]);
+
+  const totalChunks = useMemo(() => papers.reduce((s, p) => s + p.chunk_count, 0), [papers]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return papers;
+    return papers.filter((p) =>
+      [p.title, p.authors, p.arxiv_id, p.filename, p.primary_category]
+        .filter((v): v is string => Boolean(v))
+        .some((v) => v.toLowerCase().includes(q)),
+    );
+  }, [papers, query]);
+
+  async function onFiles(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    setNotice(null);
+    setUploading(true);
+    setProgress({ loaded: 0, total: file.size, pct: 0 });
+    try {
+      // The server streams in the bytes, extracts text, and embeds the chunks
+      // before it responds, so 100% uploaded does not mean done.
+      const created = await uploadPaper(file, setProgress);
+      setNotice({ kind: "ok", text: `Indexed "${created.title}" into ${created.chunk_count} chunks.` });
+      await load();
+    } catch (e) {
+      setNotice({ kind: "err", text: (e as Error).message });
+      // A rejected upload is still a row in the library, so refresh either way.
+      await load();
+    } finally {
+      setUploading(false);
+      setProgress(null);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+
+  async function onDelete(p: PaperOut) {
+    if (!window.confirm(`Delete "${p.title}"? Its stored file and chunks are removed too.`)) return;
+    setDeletingId(p.id);
+    setNotice(null);
+    try {
+      await deletePaper(p.id);
+      setNotice({ kind: "ok", text: `Deleted "${p.title}".` });
+      await load();
+    } catch (e) {
+      setNotice({ kind: "err", text: (e as Error).message });
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="px-6 py-8 max-w-6xl mx-auto animate-slide-up">
       <div className="flex items-end justify-between gap-4 mb-1">
@@ -131,76 +136,225 @@ export default function LibraryPage() {
           <div className="text-2xs uppercase tracking-[0.18em] text-subtle">Corpus</div>
           <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">Library</h1>
           <p className="text-sm text-muted mt-2 max-w-lg">
-            {PAPERS.length} papers · {totalChunks} chunks · {(totalChunks * 220 / 1024).toFixed(1)} KB indexed body text.
-            Sourced from <a href="#" className="text-sienna-400 hover:underline">arXiv cs.IR + cs.CL</a>, filtered by published date and category.
+            {loading ? "Loading" : `${papers.length} documents · ${totalChunks} chunks`} in{" "}
+            {user?.organization.name ?? "your organization"}. Uploaded PDFs are chunked and embedded the
+            same way as the arXiv seed corpus, so they are immediately searchable.
           </p>
         </div>
-        <button className="inline-flex items-center gap-2 rounded-md bg-sienna-500 text-white px-3 py-1.5 text-sm font-medium hover:bg-sienna-400 shadow-glow">
-          <Plus className="h-3.5 w-3.5" /> Ingest more papers
-        </button>
+        {isAdmin ? (
+          <button
+            onClick={() => fileInput.current?.click()}
+            disabled={uploading}
+            className="inline-flex items-center gap-2 rounded-md bg-sienna-500 text-white px-3 py-1.5 text-sm font-medium hover:bg-sienna-400 shadow-glow disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            {uploading ? "Indexing…" : "Upload PDF"}
+          </button>
+        ) : null}
       </div>
 
-      <div className="mt-6 flex items-center gap-2">
+      {isAdmin ? (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            void onFiles(e.dataTransfer.files);
+          }}
+          onClick={() => !uploading && fileInput.current?.click()}
+          className={`mt-5 rounded-lg border border-dashed px-5 py-6 transition-colors cursor-pointer ${
+            dragging
+              ? "border-sienna-400/60 bg-sienna-500/[0.07]"
+              : "border-white/[0.08] bg-surface/40 hover:border-white/[0.16]"
+          } ${uploading ? "pointer-events-none opacity-70" : ""}`}
+        >
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(e) => void onFiles(e.target.files)}
+          />
+          <div className="flex items-center gap-3">
+            <Upload className="h-4 w-4 text-sienna-400 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-zinc-100">
+                {uploading ? "Extracting text and embedding chunks…" : "Drop a PDF here, or click to browse"}
+              </p>
+              <p className="text-2xs text-subtle mt-0.5">
+                PDF only, up to 25 MB. Scanned documents without a text layer are rejected.
+              </p>
+            </div>
+            {uploading && progress ? (
+              <div className="w-40 shrink-0">
+                <div className="h-1 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div
+                    className="h-full bg-sienna-500 transition-[width]"
+                    style={{ width: `${progress.pct ?? 100}%` }}
+                  />
+                </div>
+                <div className="mt-1 text-right font-mono text-2xs text-subtle">
+                  {progress.pct !== null && progress.pct < 100 ? `${progress.pct}% sent` : "indexing"}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div
+          className={`mt-4 flex items-start gap-2 rounded-md border px-3 py-2 text-xs ${
+            notice.kind === "ok"
+              ? "border-emerald-500/20 bg-emerald-500/[0.06] text-emerald-200"
+              : "border-rose-500/20 bg-rose-500/[0.06] text-rose-200"
+          }`}
+        >
+          {notice.kind === "ok" ? (
+            <CheckCircle2 className="h-3.5 w-3.5 mt-px shrink-0" />
+          ) : (
+            <AlertCircle className="h-3.5 w-3.5 mt-px shrink-0" />
+          )}
+          <span>{notice.text}</span>
+        </div>
+      ) : null}
+
+      <div className="mt-5 flex items-center gap-2">
         <div className="flex items-center gap-2 flex-1 max-w-md rounded-md border border-white/[0.08] bg-surface/60 px-3 py-1.5 text-sm">
           <Search className="h-3.5 w-3.5 text-subtle" />
           <input
-            defaultValue=""
-            placeholder="Filter by title, author, arxiv ID, tag…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by title, author, arXiv ID, filename…"
             className="flex-1 bg-transparent outline-none placeholder:text-subtle text-zinc-100"
           />
         </div>
-        <button className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface/60 px-3 py-1.5 text-xs text-muted hover:text-zinc-100">
-          <Filter className="h-3 w-3" /> All categories
-        </button>
-        <button className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface/60 px-3 py-1.5 text-xs text-muted hover:text-zinc-100">
-          <Calendar className="h-3 w-3" /> Last 12 months
-        </button>
+        <span className="text-2xs text-subtle">
+          {visible.length === papers.length
+            ? `${papers.length} shown`
+            : `${visible.length} of ${papers.length} shown`}
+        </span>
       </div>
 
-      <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
-        {PAPERS.map((p) => (
-          <article
-            key={p.arxiv_id}
-            className="rounded-lg border border-white/[0.06] bg-surface/60 p-5 hover:border-white/[0.12] transition-colors"
-          >
-            <div className="flex items-start justify-between gap-3 mb-1">
-              <a
-                href={`https://arxiv.org/abs/${p.arxiv_id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono text-2xs text-sienna-300/90 hover:text-sienna-300 inline-flex items-center gap-1"
+      {err ? (
+        <div className="mt-5 rounded-md border border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 text-sm text-rose-200">
+          Failed to load the library: {err}
+        </div>
+      ) : loading ? (
+        <div className="mt-5 flex items-center gap-2 text-sm text-subtle">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading documents…
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="mt-8 rounded-lg border border-white/[0.06] bg-surface/40 px-5 py-10 text-center">
+          <BookOpen className="h-6 w-6 text-subtle mx-auto" />
+          <p className="mt-3 text-sm text-zinc-200">
+            {query ? "No documents match that filter." : "No documents in this library yet."}
+          </p>
+          <p className="mt-1 text-2xs text-subtle">
+            {query
+              ? "Try a different title, author, or arXiv ID."
+              : isAdmin
+                ? "Upload a PDF above to index it for this organization."
+                : "An admin can upload PDFs for this organization."}
+          </p>
+        </div>
+      ) : (
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-3">
+          {visible.map((p) => {
+            const status = STATUS_STYLES[p.status] ?? { label: p.status, className: "text-subtle bg-white/[0.05]" };
+            const href = p.arxiv_id ? `https://arxiv.org/abs/${p.arxiv_id}` : null;
+            return (
+              <article
+                key={p.id}
+                className="rounded-lg border border-white/[0.06] bg-surface/60 p-5 hover:border-white/[0.12] transition-colors"
               >
-                arXiv:{p.arxiv_id} <ExternalLink className="h-2.5 w-2.5" />
-              </a>
-              <span className="font-mono text-2xs text-subtle">{p.published}</span>
-            </div>
-            <h3 className="font-serif text-base font-medium tracking-tight text-zinc-50 leading-snug mb-1.5">
-              {p.title}
-            </h3>
-            <p className="text-2xs italic text-muted mb-3">
-              {p.authors} · <span className="not-italic font-mono text-subtle">{p.category}</span>
-            </p>
-            <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">
-              {p.abstract}
-            </p>
-            <div className="mt-3 pt-3 border-t border-white/[0.04] flex items-center justify-between text-2xs">
-              <div className="flex items-center gap-3 text-subtle">
-                <span className="inline-flex items-center gap-1">
-                  <Layers className="h-2.5 w-2.5" /> {p.chunks} chunks
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <FileText className="h-2.5 w-2.5" /> ~{p.avg_chars} chars/chunk
-                </span>
-              </div>
-              <div className="flex gap-1.5">
-                {p.tags.map((t) => (
-                  <span key={t} className="inline-block px-1.5 py-0.5 rounded bg-sienna-500/10 text-sienna-300 font-mono text-2xs">{t}</span>
-                ))}
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+                <div className="flex items-start justify-between gap-3 mb-1">
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-mono text-2xs text-sienna-300/90 hover:text-sienna-300 inline-flex items-center gap-1"
+                    >
+                      arXiv:{p.arxiv_id} <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  ) : (
+                    <span className="font-mono text-2xs text-subtle inline-flex items-center gap-1">
+                      <FileText className="h-2.5 w-2.5" />
+                      {p.filename}
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className={`inline-block px-1.5 py-0.5 rounded font-mono text-2xs ${status.className}`}>
+                      {status.label}
+                    </span>
+                    <span className="font-mono text-2xs text-subtle">{formatDate(p.published_at ?? p.created_at)}</span>
+                  </div>
+                </div>
+
+                <h3 className="font-serif text-base font-medium tracking-tight text-zinc-50 leading-snug mb-1.5">
+                  {p.title}
+                </h3>
+
+                {p.authors || p.primary_category ? (
+                  <p className="text-2xs italic text-muted mb-3">
+                    {p.authors ?? "—"}
+                    {p.primary_category ? (
+                      <>
+                        {" · "}
+                        <span className="not-italic font-mono text-subtle">{p.primary_category}</span>
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
+
+                {p.abstract ? (
+                  <p className="text-xs text-zinc-300 leading-relaxed line-clamp-3">{p.abstract}</p>
+                ) : (
+                  <p className="text-xs text-subtle leading-relaxed">
+                    {p.status === "failed"
+                      ? "This document could not be indexed. It is kept so you can see the failure, but nothing was embedded."
+                      : "No abstract. Text extracted from the uploaded PDF."}
+                  </p>
+                )}
+
+                <div className="mt-3 pt-3 border-t border-white/[0.04] flex items-center justify-between text-2xs">
+                  <div className="flex items-center gap-3 text-subtle">
+                    <span className="inline-flex items-center gap-1">
+                      <Layers className="h-2.5 w-2.5" /> {p.chunk_count} chunks
+                    </span>
+                    {p.visibility === "sensitive" ? (
+                      <span className="inline-flex items-center gap-1 text-amber-300/80">
+                        <Clock className="h-2.5 w-2.5" /> sensitive
+                      </span>
+                    ) : null}
+                    <span className="font-mono truncate max-w-[14rem]">{sourceLabel(p)}</span>
+                  </div>
+                  {isAdmin ? (
+                    <button
+                      onClick={() => void onDelete(p)}
+                      disabled={deletingId === p.id}
+                      aria-label={`Delete ${p.title}`}
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-subtle hover:text-rose-300 hover:bg-rose-500/10 disabled:opacity-50"
+                    >
+                      {deletingId === p.id ? (
+                        <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-2.5 w-2.5" />
+                      )}
+                      Delete
+                    </button>
+                  ) : null}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

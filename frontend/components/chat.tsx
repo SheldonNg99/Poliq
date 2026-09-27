@@ -1,10 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import { Loader2, Send, Sparkles, BookMarked, Clock, ShieldCheck, Quote } from "lucide-react";
 import { API_BASE, type ChunkOut, type CitationOut, type GroundingScore } from "@/lib/api";
-import { DEMO_CHAT } from "./demo-data";
 import { AnswerText } from "./answer-text";
 import { SourcesList } from "./sources-list";
 import { GroundingMeter } from "./grounding-meter";
@@ -19,7 +17,7 @@ const SAMPLE_QUERIES = [
   "How is hallucination measured in RAG?",
 ];
 
-function ChatInner() {
+export function Chat() {
   const [input, setInput] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
   const [chunks, setChunks] = useState<ChunkOut[]>([]);
@@ -30,20 +28,6 @@ function ChatInner() {
   const [error, setError] = useState<string | null>(null);
   const [question, setQuestion] = useState<string>("");
   const abortRef = useRef<AbortController | null>(null);
-  const sp = useSearchParams();
-
-  useEffect(() => {
-    if (sp?.get("demo") === "1") {
-      setQuestion(DEMO_CHAT.question);
-      setChunks(DEMO_CHAT.chunks);
-      setAnswer(DEMO_CHAT.answer);
-      setCitations(DEMO_CHAT.citations);
-      setGrounding(DEMO_CHAT.grounding);
-      setLatencyMs(DEMO_CHAT.latencyMs);
-      setPhase("done");
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   function reset() {
     setChunks([]); setAnswer(""); setCitations([]);
@@ -65,9 +49,25 @@ function ChatInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: q, top_k: 5 }),
+        // The session lives in an HttpOnly cookie the browser will not expose to
+        // JS, so the request has to opt into sending credentials. Without this
+        // the cookie is dropped cross-origin and /chat answers 401.
+        credentials: "include",
         signal: controller.signal,
       });
-      if (!resp.ok || !resp.body) throw new Error(`backend ${resp.status}`);
+      if (!resp.ok) {
+        // Surface the backend's `detail` ("Not authenticated", "Admin role
+        // required") rather than a bare status code.
+        let detail = `The server rejected this request (${resp.status})`;
+        try {
+          const body = (await resp.json()) as { detail?: unknown };
+          if (typeof body.detail === "string") detail = body.detail;
+        } catch {
+          /* non-JSON error body */
+        }
+        throw new Error(detail);
+      }
+      if (!resp.body) throw new Error("The server returned an empty response");
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
@@ -186,7 +186,6 @@ function ChatInner() {
                     <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" /> {(latencyMs / 1000).toFixed(2)}s</span>
                   ) : null}
                   <span className="inline-flex items-center gap-1"><BookMarked className="h-3 w-3" /> {chunks.length} sources</span>
-                  <span className="font-mono text-subtle">claude-sonnet-4-6</span>
                 </div>
               ) : null}
             </CardBody>
@@ -211,7 +210,6 @@ function ChatInner() {
               className="flex-1 bg-transparent text-sm placeholder:text-subtle focus:outline-none font-serif"
               disabled={isLoading}
             />
-            <kbd className="hidden md:inline-flex h-5 px-1 items-center rounded border border-white/10 bg-white/[0.04] text-[10px] text-subtle">⌘↵</kbd>
             <button
               type="submit"
               disabled={!input.trim() || isLoading}
@@ -228,15 +226,5 @@ function ChatInner() {
         <SourcesList chunks={chunks} />
       </aside>
     </div>
-  );
-}
-
-// ChatInner calls useSearchParams() for the ?demo=1 flag, which opts this
-// subtree out of static prerendering; a Suspense boundary is required for it.
-export function Chat() {
-  return (
-    <Suspense>
-      <ChatInner />
-    </Suspense>
   );
 }

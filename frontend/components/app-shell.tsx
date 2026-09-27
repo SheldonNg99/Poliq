@@ -4,17 +4,13 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { BookOpen, FlaskConical, LineChart, Github, Command, Library, History, Settings as SettingsIcon, LogOut, User as UserIcon } from "lucide-react";
+import { FlaskConical, Library, LogOut, User as UserIcon } from "lucide-react";
 import { logout, me, type UserOut } from "@/lib/api";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
-
-const NAV = [
+/** `adminOnly` routes answer 403 from the API for members, so they are hidden. */
+const NAV: { href: string; label: string; icon: typeof FlaskConical; adminOnly?: boolean }[] = [
   { href: "/", label: "Lab", icon: FlaskConical },
   { href: "/library", label: "Library", icon: Library },
-  { href: "/history", label: "History", icon: History },
-  { href: "/eval", label: "Evaluations", icon: LineChart },
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];
 
 /** Auth pages render their own centered card, without the app chrome. */
@@ -65,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           <nav className="flex items-center gap-1">
-            {NAV.map((n) => {
+            {NAV.filter((n) => !n.adminOnly || user?.role === "admin").map((n) => {
               const Icon = n.icon;
               const active = pathname === n.href;
               return (
@@ -86,60 +82,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </nav>
 
-          <div className="flex-1 max-w-md mx-auto">
-            <div className="hidden md:flex items-center gap-2 rounded-md border border-white/[0.06] bg-surface/60 px-3 py-1.5 text-xs text-subtle">
-              <Command className="h-3 w-3" />
-              <span className="flex-1">Find a paper, a chunk, or a run…</span>
-              <kbd className="h-4 px-1 inline-flex items-center rounded border border-white/10 bg-white/[0.04] text-[10px] text-subtle">⌘K</kbd>
-            </div>
-          </div>
+          <div className="flex-1" />
 
           <div className="flex items-center gap-3">
-            <a
-              href={`${API_BASE}/docs`}
-              target="_blank"
-              rel="noreferrer"
-              className="hidden md:inline-flex items-center gap-1 text-xs text-muted hover:text-zinc-100"
-            >
-              <BookOpen className="h-3.5 w-3.5" /> API
-            </a>
-            <a href="#" className="hidden md:inline-flex items-center gap-1 text-xs text-muted hover:text-zinc-100">
-              <Github className="h-3.5 w-3.5" /> Source
-            </a>
-            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 text-emerald-300 px-2 py-0.5 text-2xs">
-              <span className="h-1 w-1 rounded-full bg-emerald-400 animate-pulse-dot" />
-              indexed · 3 papers
-            </span>
             {user && (
-              <div className="flex items-center gap-2">
-                <span
-                  title={user.email}
-                  className="hidden sm:inline-flex items-center gap-1.5 text-2xs text-muted"
-                >
-                  <UserIcon className="h-3 w-3" />
-                  {user.organization.slug}
-                </span>
-                <button
-                  onClick={onSignOut}
-                  title="Sign out"
-                  aria-label="Sign out"
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs text-muted transition hover:bg-white/[0.05] hover:text-zinc-100"
-                >
-                  <LogOut className="h-3 w-3" />
-                  Sign out
-                </button>
-              </div>
+              <span
+                title={user.email}
+                className="hidden sm:inline-flex items-center gap-1.5 text-2xs text-muted"
+              >
+                <UserIcon className="h-3 w-3" />
+                {user.organization.slug}
+              </span>
             )}
+            {/* Always rendered: a stale or expired cookie fails /auth/me, and this
+                is the only way back to the sign-in screen. */}
+            <button
+              onClick={onSignOut}
+              title="Sign out"
+              aria-label="Sign out"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs text-muted transition hover:bg-white/[0.05] hover:text-zinc-100"
+            >
+              <LogOut className="h-3 w-3" />
+              Sign out
+            </button>
           </div>
         </div>
       </header>
       <main className="flex-1 min-w-0">{children}</main>
-      <footer className="border-t border-white/[0.06] mt-12">
-        <div className="max-w-7xl mx-auto px-6 py-4 text-2xs text-subtle flex items-center justify-between">
-          <span>BM25 + pgvector · reciprocal rank fusion · cross-encoder rerank · citation-grounded generation</span>
-          <span className="font-mono">v1.4.2</span>
-        </div>
-      </footer>
     </div>
   );
 }

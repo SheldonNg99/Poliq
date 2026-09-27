@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.core.llm import claude_message
 from rag.core.logging import configure_logging, get_logger
+from rag.core.orgs import ensure_org
 from rag.db import SessionLocal
 from rag.models import Paper
 
@@ -60,6 +61,12 @@ async def main() -> None:
     parser.add_argument("--out", default="/app/../eval/test_questions.jsonl")
     parser.add_argument("--limit", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--org",
+        default="Corpus",
+        help="Organization to sample papers from. Must match the org used to seed "
+        "and evaluate, otherwise the expected ids are unreachable by retrieval.",
+    )
     args = parser.parse_args()
 
     configure_logging()
@@ -67,9 +74,22 @@ async def main() -> None:
     random.seed(args.seed)
 
     async with SessionLocal() as session:  # type: AsyncSession
-        rows = (await session.execute(select(Paper).order_by(func.random()).limit(args.limit))).scalars().all()
+        org = await ensure_org(session, args.org)
+        await session.commit()
+        rows = (
+            (
+                await session.execute(
+                    select(Paper)
+                    .where(Paper.org_id == org.id, Paper.arxiv_id.is_not(None))
+                    .order_by(func.random())
+                    .limit(args.limit)
+                )
+            )
+            .scalars()
+            .all()
+        )
 
-    log.info("papers_sampled", n=len(rows))
+    log.info("papers_sampled", org=org.slug, n=len(rows))
     lines: list[str] = [
         "# Auto-generated retrieval test set: each question is derived from one paper's abstract.",
         "# expected_arxiv_ids[0] is the source paper; retrieval should rank that paper's chunks high.",

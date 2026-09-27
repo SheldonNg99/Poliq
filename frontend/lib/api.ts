@@ -6,7 +6,7 @@ export type ChunkOut = {
   chunk_index: number;
   content: string;
   section: string | null;
-  arxiv_id: string;
+  arxiv_id: string | null;
   paper_title: string;
   bm25_score: number | null;
   semantic_score: number | null;
@@ -19,10 +19,31 @@ export type CitationOut = {
   marker: string;
   chunk_id: string;
   paper_id: string;
-  arxiv_id: string;
+  arxiv_id: string | null;
   paper_title: string;
   section: string | null;
   content: string;
+};
+
+/** A document in the organization's library, from either arXiv or an upload. */
+export type PaperOut = {
+  id: string;
+  arxiv_id: string | null;
+  title: string;
+  authors: string | null;
+  abstract: string | null;
+  primary_category: string | null;
+  published_at: string | null;
+  pdf_url: string | null;
+  filename: string | null;
+  mime_type: string | null;
+  storage_key: string | null;
+  visibility: "normal" | "sensitive" | string;
+  status: "pending" | "processing" | "ready" | "failed" | string;
+  uploaded_by: string | null;
+  org_id: string;
+  created_at: string;
+  chunk_count: number;
 };
 
 export type GroundingScore = {
@@ -106,6 +127,82 @@ export function login(input: { email: string; password: string }): Promise<UserO
 
 export function logout(): Promise<void> {
   return apiFetch<void>("/auth/logout", { method: "POST" });
+}
+
+// --- document library ------------------------------------------------------
+
+export function fetchPapers(): Promise<PaperOut[]> {
+  return apiFetch<PaperOut[]>("/papers");
+}
+
+export function deletePaper(paperId: string): Promise<void> {
+  return apiFetch<void>(`/papers/${paperId}`, { method: "DELETE" });
+}
+
+export type UploadProgress = { loaded: number; total: number | null; pct: number | null };
+
+/**
+ * Upload a PDF and report progress.
+ *
+ * `fetch` cannot report upload progress and `XMLHttpRequest` can, which matters
+ * for a 25 MB file over a slow link. The multipart boundary is set explicitly
+ * because the browser cannot know it ahead of time; the cookie must ride along,
+ * hence `withCredentials`.
+ *
+ * The server processes synchronously and returns the finished document, so a
+ * 100%-uploaded request can still take tens of seconds while it extracts text
+ * and calls the embedding provider. `pct` therefore saturates at 100 well before
+ * the promise resolves.
+ */
+export function uploadPaper(
+  file: File,
+  onProgress?: (p: UploadProgress) => void,
+): Promise<PaperOut> {
+  return new Promise<PaperOut>((resolve, reject) => {
+    const form = new FormData();
+    form.append("file", file, file.name);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE}/papers`, true);
+    // Must be withCredentials, not a header: the session lives in an HttpOnly
+    // cookie, so the browser has to attach it itself.
+    xhr.withCredentials = true;
+
+    xhr.upload.onprogress = (e) => {
+      if (!onProgress) return;
+      onProgress({
+        loaded: e.loaded,
+        total: e.lengthComputable ? e.total : null,
+        pct: e.lengthComputable && e.total > 0 ? Math.round((e.loaded / e.total) * 100) : null,
+      });
+    };
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as PaperOut);
+        } catch {
+          reject(new Error("The server returned a response we could not read"));
+        }
+        return;
+      }
+      // Reuse apiFetch's detail-unwrapping so the form shows a real message
+      // ("file exceeds the ... limit") rather than a bare status code.
+      let detail = `${xhr.status}`;
+      try {
+        const body = JSON.parse(xhr.responseText) as { detail?: unknown };
+        if (typeof body.detail === "string") detail = body.detail;
+      } catch {
+        /* non-JSON error body */
+      }
+      reject(new Error(detail));
+    };
+
+    xhr.onerror = () => reject(new Error("The upload failed to reach the server"));
+    xhr.onabort = () => reject(new Error("The upload was cancelled"));
+
+    xhr.send(form);
+  });
 }
 
 /** Resolve the current session, or null when there is no valid cookie. */

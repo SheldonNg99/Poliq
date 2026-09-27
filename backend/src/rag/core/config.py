@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -49,6 +50,22 @@ class Settings(BaseSettings):
     arxiv_query: str = Field(default="cat:cs.AI OR cat:cs.CL OR cat:cs.LG")
     arxiv_max_papers: int = Field(default=100)
 
+    # Uploads. Local-disk storage only for the MVP; the key layout is
+    # "<org_id>/<uuid><ext>" so a tenant's files are trivially separable.
+    upload_max_bytes: int = Field(default=25 * 1024 * 1024)
+    upload_storage_root: Path = Field(default=Path("/data/uploads"))
+    # application/octet-stream is allowed because non-browser clients (curl, SDKs)
+    # frequently omit or generalize the part's content type for a PDF. It is not a
+    # weakening of the check: the extension is also enforced, and the pypdf parse
+    # in `ingest_upload` is what actually proves the bytes are a PDF.
+    upload_allowed_mime_types: str = Field(
+        default="application/pdf,application/octet-stream"
+    )
+    upload_allowed_extensions: str = Field(default=".pdf")
+    # A PDF that yields less text than this is almost certainly a scan with no
+    # text layer, which we cannot read without OCR.
+    upload_min_text_chars: int = Field(default=200)
+
     @field_validator("cors_origins")
     @classmethod
     def _split_origins(cls, v: str) -> str:
@@ -57,6 +74,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @property
+    def upload_mime_type_list(self) -> list[str]:
+        return [m.strip().lower() for m in self.upload_allowed_mime_types.split(",") if m.strip()]
+
+    @property
+    def upload_extension_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.upload_allowed_extensions.split(",") if e.strip()]
 
 
 @lru_cache(maxsize=1)

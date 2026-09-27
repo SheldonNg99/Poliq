@@ -6,6 +6,7 @@ import subprocess
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +19,7 @@ from rag.eval.test_set import TestCase, load_test_set
 from rag.generation.answer import generate_answer
 from rag.models import EvalRun
 from rag.retrieval.hybrid import retrieve
+from rag.retrieval.scope import ADMIN_ROLE
 
 log = get_logger(__name__)
 
@@ -45,9 +47,15 @@ async def _run_case(
     session: AsyncSession,
     case: TestCase,
     top_k: int,
+    org_id: UUID,
 ) -> _CaseResult:
-    chunks = await retrieve(session, case.question, top_k=top_k)
-    retrieved = [c.arxiv_id for c in chunks]
+    # The eval harness is a system-level process, not a signed-in user, so it
+    # runs with admin visibility inside the one organization under test.
+    chunks = await retrieve(session, case.question, org_id=org_id, role=ADMIN_ROLE, top_k=top_k)
+    # Uploads have no arXiv id, so they cannot participate in an arXiv-id-keyed
+    # metric. Dropping them keeps the denominator honest instead of scoring a
+    # retrieved document as a miss against an expected-id set.
+    retrieved = [c.arxiv_id for c in chunks if c.arxiv_id is not None]
     answer, lookup = await generate_answer(case.question, chunks)
     faith = await answer_faithfulness(answer, lookup) if answer else 0.0
     log.info(
@@ -70,9 +78,15 @@ async def run_eval(
     test_set_path: Path,
     out_dir: Path,
     *,
+    org_id: UUID,
     top_k: int = 5,
     use_ragas: bool = True,
 ) -> dict[str, object]:
+    """Benchmark retrieval and generation over one organization's corpus.
+
+    `org_id` is required: results are now org-scoped, so a cross-tenant run would
+    report near-zero recall rather than a meaningful metric.
+    """
     cases = load_test_set(test_set_path)
     if not cases:
         raise FileNotFoundError(
@@ -82,7 +96,7 @@ async def run_eval(
 
     async with SessionLocal() as session:
         case_results = await asyncio.gather(
-            *(_run_case(session, c, top_k) for c in cases)
+            *(_run_case(session, c, top_k, org_id) for c in cases)
         )
 
     retrieval_results = [

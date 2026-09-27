@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import structlog
-from fastapi import Depends, FastAPI, Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -14,8 +14,8 @@ from rag import __version__
 from rag.api import auth as auth_routes
 from rag.api import chat as chat_routes
 from rag.api import eval_routes, health
+from rag.api import papers as paper_routes
 from rag.api import search as search_routes
-from rag.api.deps import get_current_user
 from rag.core.config import settings
 from rag.core.logging import configure_logging, get_logger
 
@@ -83,7 +83,13 @@ async def request_context(request: Request, call_next):  # type: ignore[no-untyp
 
 app.include_router(health.router)
 app.include_router(auth_routes.router)
-# Retrieval and generation require a signed-in user; health and eval stay open.
-app.include_router(search_routes.router, dependencies=[Depends(get_current_user)])
-app.include_router(chat_routes.router, dependencies=[Depends(get_current_user)])
+# Retrieval and generation require a signed-in user; health stays open. The
+# search/chat handlers declare `CurrentUser` themselves because they need the
+# resolved user's org_id and role, not just an authentication check. /eval
+# resolves an `AdminUser` per handler.
+app.include_router(search_routes.router)
+app.include_router(chat_routes.router)
+# The document library. `/papers` GET resolves `CurrentUser` (org-scoped read);
+# upload and delete resolve `AdminUser` per handler.
+app.include_router(paper_routes.router)
 app.include_router(eval_routes.router)

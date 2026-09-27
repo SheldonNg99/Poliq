@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ.setdefault("ANTHROPIC_API_KEY", "test")
 os.environ.setdefault("OPENAI_API_KEY", "test")
@@ -30,27 +31,51 @@ def _test_db_url() -> str:
 
 
 @pytest_asyncio.fixture
-async def client() -> AsyncClient:
-    """An HTTP client bound to the real app with a disposable database.
+async def session_factory() -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    """A session factory bound to the disposable test database.
 
-    Tests that never touch the database use the plain `client` from httpx; this
-    fixture exists for the endpoint tests that need Organization/User rows.
     Schema is created from the ORM metadata rather than by running Alembic,
-    which the migration-parity test already proves is equivalent.
+    which the migration-parity test already proves is equivalent. Tables are
+    truncated on teardown, so each test starts empty.
     """
     import rag.models  # noqa: F401  (registers the tables on Base.metadata)
-    from rag.db import Base, engine, get_session
-    from rag.main import app
+    from rag.db import Base
 
-    url = _test_db_url()
-    test_engine = create_async_engine(url)
-    session_factory = async_sessionmaker(test_engine, expire_on_commit=False)
+    test_engine = create_async_engine(_test_db_url())
+    factory = async_sessionmaker(test_engine, expire_on_commit=False)
 
     async with test_engine.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.create_all)
 
-    async def override_get_session():  # type: ignore[no-untyped-def]
+    try:
+        yield factory
+    finally:
+        async with test_engine.begin() as conn:
+            await conn.execute(
+                text("TRUNCATE papers, chunks, users, organizations, eval_runs RESTART IDENTITY CASCADE")
+            )
+        await test_engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db_session(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
+    """A session against the disposable test database, for direct model/SQL tests."""
+    async with session_factory() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
+async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncClient]:
+    """An HTTP client bound to the real app with a disposable database.
+
+    Tests that never touch the database use the plain `client` from httpx; this
+    fixture exists for the endpoint tests that need Organization/User rows.
+    """
+    from rag.db import engine, get_session
+    from rag.main import app
+
+    async def override_get_session() -> AsyncIterator[AsyncSession]:
         async with session_factory() as session:
             try:
                 yield session
@@ -66,9 +91,4 @@ async def client() -> AsyncClient:
             yield http_client
     finally:
         app.dependency_overrides.clear()
-        async with test_engine.begin() as conn:
-            await conn.execute(
-                text("TRUNCATE papers, chunks, users, organizations, eval_runs RESTART IDENTITY CASCADE")
-            )
-        await test_engine.dispose()
         await engine.dispose()

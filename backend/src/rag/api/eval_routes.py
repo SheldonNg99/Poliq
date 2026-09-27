@@ -2,21 +2,27 @@ from __future__ import annotations
 
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from rag.db import get_session
+from rag.api.deps import AdminUser, DbSession
 from rag.models import EvalRun
 from rag.schemas import EvalMetrics, EvalRunOut
 
 router = APIRouter(prefix="/eval", tags=["eval"])
 
 
+# The eval harness is a system-level benchmark over a whole organization's
+# corpus: eval_runs carries no org_id, so per-tenant filtering is not expressible
+# without a schema change. Until then the routes are admin-only, which prevents
+# cross-tenant reads without inventing a second evaluation model.
+
+
 @router.get("/runs", response_model=list[EvalRunOut])
 async def list_runs(
+    _admin: AdminUser,
+    session: DbSession,
     limit: int = 20,
-    session: AsyncSession = Depends(get_session),
 ) -> list[EvalRunOut]:
     stmt = select(EvalRun).order_by(EvalRun.created_at.desc()).limit(limit)
     rows = (await session.execute(stmt)).scalars().all()
@@ -32,7 +38,10 @@ async def list_runs(
 
 
 @router.get("/runs/latest", response_model=EvalRunOut)
-async def latest_run(session: AsyncSession = Depends(get_session)) -> EvalRunOut:
+async def latest_run(
+    _admin: AdminUser,
+    session: DbSession,
+) -> EvalRunOut:
     stmt = select(EvalRun).order_by(EvalRun.created_at.desc()).limit(1)
     row = (await session.execute(stmt)).scalar_one_or_none()
     if row is None:

@@ -6,6 +6,7 @@ OpenAI text-embedding-3-small endpoint, so retrieval is real.
 """
 from __future__ import annotations
 
+import argparse
 import asyncio
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -13,6 +14,7 @@ from uuid import uuid4
 from openai import AsyncOpenAI
 
 from rag.core.config import settings
+from rag.core.orgs import ensure_org
 from rag.db import SessionLocal
 from rag.models import Chunk, Paper
 
@@ -78,8 +80,18 @@ PAPERS: list[dict] = [
 
 
 async def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--org",
+        default="Corpus",
+        help="Organization the papers belong to. Created if absent. Retrieval is "
+        "org-scoped, so papers seeded here are only visible to this org's members.",
+    )
+    args = parser.parse_args()
+
     print(f"[seed] embedding model: {settings.openai_embedding_model}")
     print(f"[seed] DB:               {settings.database_url}")
+    print(f"[seed] org:              {args.org}")
     print(f"[seed] papers:           {len(PAPERS)}")
     print(f"[seed] chunks total:     {sum(len(p['chunks']) for p in PAPERS)}")
 
@@ -95,6 +107,7 @@ async def main() -> None:
 
     cursor = 0
     async with SessionLocal() as session:
+        org = await ensure_org(session, args.org)
         for paper_meta in PAPERS:
             paper = Paper(
                 id=uuid4(),
@@ -105,6 +118,8 @@ async def main() -> None:
                 primary_category=paper_meta["primary_category"],
                 published_at=paper_meta["published_at"],
                 pdf_url=paper_meta["pdf_url"],
+                org_id=org.id,
+                status="ready",
             )
             session.add(paper)
             await session.flush()
@@ -121,6 +136,7 @@ async def main() -> None:
                         token_count=len(content) // 4,
                         section=None,
                         embedding=emb,
+                        org_id=org.id,
                     )
                 )
             print(f"[seed]   inserted {paper_meta['arxiv_id']}: {len(paper_meta['chunks'])} chunks")

@@ -81,15 +81,18 @@ class Paper(Base):
     __tablename__ = "papers"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
-    # Nullable and no longer globally unique: customer uploads carry no arXiv
-    # identifier, and the same arXiv id may exist under two organizations.
+    # A document comes from one of two places: an arXiv seed (arxiv_id, authors,
+    # abstract, category, published_at and pdf_url all populated) or a customer
+    # upload (all of those null, with filename/storage_key populated instead).
+    # Every arXiv-only column is therefore nullable; `title` is not, because an
+    # upload derives a title from its filename.
     arxiv_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     title: Mapped[str] = mapped_column(Text)
-    authors: Mapped[str] = mapped_column(Text)
-    abstract: Mapped[str] = mapped_column(Text)
-    primary_category: Mapped[str] = mapped_column(String(32))
-    published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    pdf_url: Mapped[str] = mapped_column(Text)
+    authors: Mapped[str | None] = mapped_column(Text, nullable=True)
+    abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
+    primary_category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    pdf_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

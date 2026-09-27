@@ -6,14 +6,12 @@ side, so "logout" clears the cookie and "deactivate" is handled in
 """
 from __future__ import annotations
 
-import re
-
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.api.deps import CurrentUser, DbSession
 from rag.core.config import settings
+from rag.core.orgs import allocate_slug
 from rag.core.security import create_access_token, hash_password, verify_password
 from rag.models import Organization, User
 from rag.schemas import LoginIn, OrgOut, RegisterIn, UserOut
@@ -63,26 +61,6 @@ def _clear_auth_cookie(response: Response) -> None:
     )
 
 
-def _slugify(name: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
-    return slug[:64] or "org"
-
-
-async def _allocate_slug(session: AsyncSession, name: str) -> str:
-    """Return a slug for `name`, suffixing on collision with existing orgs."""
-    base = _slugify(name)
-    slug = base
-    suffix = 1
-    while True:
-        taken = await session.execute(
-            select(Organization.id).where(Organization.slug == slug)
-        )
-        if taken.scalar_one_or_none() is None:
-            return slug
-        suffix += 1
-        slug = f"{base[: 64 - len(str(suffix)) - 1]}-{suffix}"
-
-
 @router.post(
     "/register",
     response_model=UserOut,
@@ -97,7 +75,7 @@ async def register(payload: RegisterIn, response: Response, session: DbSession) 
             detail="Email already registered",
         )
 
-    org = Organization(name=payload.org_name, slug=await _allocate_slug(session, payload.org_name))
+    org = Organization(name=payload.org_name, slug=await allocate_slug(session, payload.org_name))
     session.add(org)
     await session.flush()
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, BookMarked, FileText } from "lucide-react";
+import { ExternalLink, BookMarked, FileText, Upload } from "lucide-react";
 import type { ChunkOut } from "@/lib/api";
 
 export function SourcesList({ chunks }: { chunks: ChunkOut[] }) {
@@ -43,14 +43,22 @@ export function SourcesList({ chunks }: { chunks: ChunkOut[] }) {
                       {c.paper_title}
                     </div>
                   </div>
-                  <a
-                    href={`https://arxiv.org/abs/${c.arxiv_id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-0.5 inline-flex items-center gap-1 text-2xs font-mono text-sienna-300/90 hover:text-sienna-300"
-                  >
-                    arXiv:{c.arxiv_id} <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
+                  {c.arxiv_id ? (
+                    <a
+                      href={`https://arxiv.org/abs/${c.arxiv_id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-0.5 inline-flex items-center gap-1 text-2xs font-mono text-sienna-300/90 hover:text-sienna-300"
+                    >
+                      arXiv:{c.arxiv_id} <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  ) : (
+                    // An uploaded document has no arXiv id, so there is no link
+                    // to show -- just mark it as a local upload.
+                    <div className="mt-0.5 inline-flex items-center gap-1 text-2xs font-mono text-subtle">
+                      <Upload className="h-2.5 w-2.5" /> uploaded document
+                    </div>
+                  )}
                   {c.section ? (
                     <div className="mt-1 inline-flex items-center gap-1 text-2xs text-muted italic">
                       <FileText className="h-2.5 w-2.5" /> {c.section}

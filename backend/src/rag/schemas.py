@@ -3,7 +3,12 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+# Mirrors ck_papers_status in models.py. Kept as plain `str` aliases rather than
+# enums so an unknown future status in the database does not break deserialization.
+PaperStatus = str
+PaperVisibility = str
 
 
 class ChunkOut(BaseModel):
@@ -12,7 +17,8 @@ class ChunkOut(BaseModel):
     chunk_index: int
     content: str
     section: str | None = None
-    arxiv_id: str
+    # Nullable: an uploaded document has no arXiv identifier.
+    arxiv_id: str | None
     paper_title: str
     bm25_score: float | None = None
     semantic_score: float | None = None
@@ -41,7 +47,7 @@ class CitationOut(BaseModel):
     marker: str
     chunk_id: UUID
     paper_id: UUID
-    arxiv_id: str
+    arxiv_id: str | None
     paper_title: str
     section: str | None = None
     content: str
@@ -102,6 +108,38 @@ class IngestStats(BaseModel):
     papers_ingested: int
     chunks_created: int
     duration_seconds: float
+
+
+class PaperOut(BaseModel):
+    """A document in the org's library.
+
+    Covers both sources: `arxiv_id` and `pdf_url` are set for arXiv seeds and null
+    for uploads, while `filename` and `storage_key` are the reverse.
+
+    `from_attributes` lets the route validate an ORM `Paper` directly. `chunk_count`
+    is filled in by the route from an aggregate count, since `Paper.chunks` is not
+    eagerly loaded and lazy-loading in async SQLAlchemy raises.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    arxiv_id: str | None
+    title: str
+    authors: str | None
+    abstract: str | None
+    primary_category: str | None
+    published_at: datetime | None
+    pdf_url: str | None
+    filename: str | None
+    mime_type: str | None
+    storage_key: str | None
+    visibility: PaperVisibility
+    status: PaperStatus
+    uploaded_by: UUID | None
+    org_id: UUID
+    created_at: datetime
+    chunk_count: int = 0
 
 
 class EvalMetrics(BaseModel):

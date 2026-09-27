@@ -10,6 +10,7 @@ from rag.core.config import settings
 from rag.core.logging import get_logger
 from rag.retrieval.bm25 import BM25Hit, bm25_search
 from rag.retrieval.rerank import rerank
+from rag.retrieval.scope import visible_to
 from rag.retrieval.semantic import SemanticHit, semantic_search
 from rag.schemas import ChunkOut
 
@@ -20,7 +21,7 @@ log = get_logger(__name__)
 class _Fused:
     chunk_id: UUID
     paper_id: UUID
-    arxiv_id: str
+    arxiv_id: str | None
     paper_title: str
     section: str | None
     content: str
@@ -87,17 +88,34 @@ async def retrieve(
     session: AsyncSession,
     query: str,
     *,
+    org_id: UUID,
+    role: str,
     top_k: int | None = None,
 ) -> list[ChunkOut]:
     """Hybrid retrieval: BM25 + semantic, fused via RRF, then cross-encoder reranked.
 
-    Returns the final top-k ChunkOut, ranked by rerank score if available else by RRF.
+    Results are always scoped to `org_id` and to the visibilities permitted by
+    `role` (members: normal only; admins: normal + sensitive). The scoping is
+    applied inside the BM25 and semantic SQL queries, before LIMIT.
     """
     final_k = top_k or settings.rerank_top_k
+    visibilities = visible_to(role)
 
     bm25_hits, sem_hits = await asyncio.gather(
-        bm25_search(session, query, settings.retrieve_top_k_bm25),
-        semantic_search(session, query, settings.retrieve_top_k_semantic),
+        bm25_search(
+            session,
+            query,
+            settings.retrieve_top_k_bm25,
+            org_id=org_id,
+            visibilities=visibilities,
+        ),
+        semantic_search(
+            session,
+            query,
+            settings.retrieve_top_k_semantic,
+            org_id=org_id,
+            visibilities=visibilities,
+        ),
     )
 
     fused = reciprocal_rank_fusion(bm25_hits, sem_hits, k=settings.rrf_k)

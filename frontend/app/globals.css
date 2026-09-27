@@ -66,8 +66,3 @@ html, body {
   font-family: 'Inter', sans-serif;
 }
 .citation-marker:hover { background: rgba(201, 122, 78, 0.32); }
-
-/* paper-like cards */
-.paper-edge {
-  border-image: linear-gradient(180deg, rgba(245,222,179,0.18), rgba(245,222,179,0.04)) 1;
-}

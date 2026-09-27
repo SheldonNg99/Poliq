@@ -25,7 +25,10 @@ def format_sources_block(chunks: list[ChunkOut]) -> tuple[str, dict[str, ChunkOu
         marker = f"S{i}"
         lookup[marker] = c
         section = f" — section: {c.section}" if c.section else ""
-        lines.append(f"[{marker}] arXiv:{c.arxiv_id} — {c.paper_title}{section}")
+        # An uploaded document has no arXiv id, so fall back to its filename-free
+        # title rather than printing "arXiv:None" into the prompt.
+        source_id = f"arXiv:{c.arxiv_id}" if c.arxiv_id else "uploaded document"
+        lines.append(f"[{marker}] {source_id} — {c.paper_title}{section}")
         lines.append(c.content.strip())
         lines.append("")
     lines.append("</sources>")

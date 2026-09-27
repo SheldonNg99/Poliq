@@ -4,15 +4,15 @@ import { AppShell } from "@/components/app-shell";
 
 export const metadata: Metadata = {
   title: {
-    default: "Production RAG · Hybrid retrieval with citations",
-    template: "%s · Production RAG",
+    default: "Poliq · Hybrid retrieval with citations",
+    template: "%s · Poliq",
   },
   description: "BM25 + pgvector hybrid retrieval with reciprocal rank fusion, cross-encoder reranking, and citation-grounded generation.",
   icons: {
     icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
   },
   openGraph: {
-    title: "Production RAG · Hybrid retrieval with citations",
+    title: "Poliq · Hybrid retrieval with citations",
     description: "BM25 + pgvector hybrid retrieval with reciprocal rank fusion and citation-grounded generation.",
     type: "website",
   },

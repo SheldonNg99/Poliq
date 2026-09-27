@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   GitCommit,
   TrendingUp,
-  ArrowUpRight,
 } from "lucide-react";
 import { fetchEvalHistory, fetchLatestEval, type EvalRunOut } from "@/lib/api";
 import { Card, CardHeader, CardBody } from "@/components/ui/card";
@@ -73,7 +72,7 @@ export function EvalDashboard() {
           <div className="text-2xs uppercase tracking-[0.18em] text-subtle">Experiment log</div>
           <h1 className="font-serif text-3xl font-medium tracking-tight mt-1 text-zinc-50">Retrieval & generation</h1>
           <p className="text-sm text-muted mt-2 max-w-lg">
-            {history.length} runs over the last 4 weeks · evaluated on a fixed {m.n}-question test set ·
+            {history.length} most recent runs · evaluated on a fixed {m.n}-question test set ·
             latest commit{" "}
             <code className="text-sienna-300">{latest.git_sha ?? "—"}</code>
           </p>
@@ -94,7 +93,7 @@ export function EvalDashboard() {
       <Card>
         <CardHeader
           title="Metric progression"
-          subtitle={`A 28-day learning curve across ${history.length} runs`}
+          subtitle={`Progression across ${history.length} runs`}
         />
         <CardBody>
           <ResponsiveContainer width="100%" height={280}>
@@ -150,8 +149,7 @@ export function EvalDashboard() {
         <Card>
           <CardHeader
             title="Run history"
-            subtitle={`${history.length} runs · sortable`}
-            action={<button className="text-2xs text-subtle hover:text-zinc-100">All <ArrowUpRight className="inline h-3 w-3" /></button>}
+            subtitle={`${history.length} most recent runs`}
           />
           <div className="px-3 pb-3 space-y-1 max-h-[340px] overflow-y-auto">
             {history.slice(0, 8).map((r) => (

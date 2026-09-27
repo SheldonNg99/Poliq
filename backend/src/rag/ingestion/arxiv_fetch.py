@@ -1,16 +1,15 @@
 from __future__ import annotations
 
 import asyncio
-import io
 from dataclasses import dataclass
 from datetime import datetime
 
 import arxiv
 import httpx
-from pypdf import PdfReader
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from rag.core.logging import get_logger
+from rag.ingestion.pdf_text import extract_pdf_text
 
 log = get_logger(__name__)
 
@@ -40,17 +39,6 @@ async def _download_pdf(client: httpx.AsyncClient, url: str) -> bytes:
     return resp.content
 
 
-def _extract_text(pdf_bytes: bytes) -> str:
-    reader = PdfReader(io.BytesIO(pdf_bytes))
-    parts: list[str] = []
-    for page in reader.pages:
-        try:
-            parts.append(page.extract_text() or "")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("pdf_page_extract_failed", error=str(exc))
-    return "\n\n".join(p.strip() for p in parts if p.strip())
-
-
 async def fetch_papers(query: str, max_results: int) -> list[ArxivPaper]:
     """Fetch metadata + full text for up to `max_results` arXiv papers matching `query`.
 
@@ -76,7 +64,7 @@ async def fetch_papers(query: str, max_results: int) -> list[ArxivPaper]:
             except Exception as exc:  # noqa: BLE001
                 log.warning("pdf_download_failed", arxiv_id=arxiv_id, error=str(exc))
                 continue
-            text = await asyncio.to_thread(_extract_text, pdf_bytes)
+            text = await asyncio.to_thread(extract_pdf_text, pdf_bytes)
             if len(text) < 500:
                 log.warning("pdf_text_too_short", arxiv_id=arxiv_id, len=len(text))
                 continue

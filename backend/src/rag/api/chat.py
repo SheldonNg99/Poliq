@@ -4,12 +4,11 @@ import json
 import time
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter
 from sse_starlette.sse import EventSourceResponse
 
+from rag.api.deps import CurrentUser, DbSession
 from rag.core.logging import get_logger
-from rag.db import get_session
 from rag.generation.answer import stream_answer
 from rag.retrieval.hybrid import retrieve
 from rag.schemas import ChatRequest
@@ -21,10 +20,22 @@ log = get_logger(__name__)
 @router.post("")
 async def chat(
     req: ChatRequest,
-    session: AsyncSession = Depends(get_session),
+    user: CurrentUser,
+    session: DbSession,
 ) -> EventSourceResponse:
+    """Stream a citation-grounded answer from chunks visible to the caller.
+
+    Retrieval is scoped to the caller's organization and role exactly as
+    /search does, so a streamed answer can never cite another tenant's document.
+    """
     start = time.perf_counter()
-    chunks = await retrieve(session, req.query, top_k=req.top_k)
+    chunks = await retrieve(
+        session,
+        req.query,
+        org_id=user.org_id,
+        role=user.role,
+        top_k=req.top_k,
+    )
 
     async def event_stream() -> AsyncIterator[dict[str, str]]:
         yield {
