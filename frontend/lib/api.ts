@@ -46,6 +46,14 @@ export type PaperOut = {
   chunk_count: number;
 };
 
+/** One page of library documents. `total` counts every visible row, not the page. */
+export type PaperPage = {
+  items: PaperOut[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
 export type GroundingScore = {
   marker: string;
   entailment: number;
@@ -185,8 +193,18 @@ export function logout(): Promise<void> {
 
 // --- document library ------------------------------------------------------
 
-export function fetchPapers(): Promise<PaperOut[]> {
-  return apiFetch<PaperOut[]>("/papers");
+export function fetchPapers(params: {
+  limit?: number;
+  offset?: number;
+  q?: string;
+} = {}): Promise<PaperPage> {
+  const qs = new URLSearchParams();
+  if (params.limit != null) qs.set("limit", String(params.limit));
+  if (params.offset != null) qs.set("offset", String(params.offset));
+  const q = params.q?.trim();
+  if (q) qs.set("q", q);
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return apiFetch<PaperPage>(`/papers${suffix}`);
 }
 
 export function deletePaper(paperId: string): Promise<void> {
@@ -326,6 +344,14 @@ export type MemberOut = {
   created_at: string;
 };
 
+/** One page of organization members. `total` counts every member, not the page. */
+export type MemberPage = {
+  items: MemberOut[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
 /**
  * A pending invitation, plus the raw `token`.
  *
@@ -365,8 +391,22 @@ export function switchOrg(orgId: string): Promise<ActiveOrgOut> {
   return apiFetch<ActiveOrgOut>(`/orgs/${orgId}/switch`, { method: "POST" });
 }
 
-export function fetchMembers(orgId: string): Promise<MemberOut[]> {
-  return apiFetch<MemberOut[]>(`/orgs/${orgId}/members`);
+export function fetchMembers(
+  orgId: string,
+  params: { limit?: number; offset?: number; q?: string } = {},
+): Promise<MemberPage> {
+  const qs = new URLSearchParams();
+  if (params.limit != null) qs.set("limit", String(params.limit));
+  if (params.offset != null) qs.set("offset", String(params.offset));
+  const q = params.q?.trim();
+  if (q) qs.set("q", q);
+  const suffix = qs.toString() ? `?${qs}` : "";
+  return apiFetch<MemberPage>(`/orgs/${orgId}/members${suffix}`);
+}
+
+/** Revoke a member's access to the organization. Admin-only server side. */
+export function removeMember(orgId: string, userId: string): Promise<void> {
+  return apiFetch<void>(`/orgs/${orgId}/members/${userId}`, { method: "DELETE" });
 }
 
 export function createInvite(

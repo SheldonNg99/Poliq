@@ -411,11 +411,11 @@ async def test_list_is_org_scoped(client: AsyncClient, session_factory: async_se
 
     # Each org sees exactly its own document, never the other's.
     _login(client, acme)
-    acme_rows = (await client.get("/papers")).json()
+    acme_rows = (await client.get("/papers")).json()["items"]
     assert [p["filename"] for p in acme_rows] == ["acme_one.pdf"]
 
     _login(client, globex)
-    globex_rows = (await client.get("/papers")).json()
+    globex_rows = (await client.get("/papers")).json()["items"]
     assert [p["filename"] for p in globex_rows] == ["globex_one.pdf"]
 
 
@@ -441,10 +441,10 @@ async def test_member_can_list_but_not_see_sensitive_documents(
     await db_session.commit()
 
     _login(client, member)
-    assert (await client.get("/papers")).json() == []
+    assert (await client.get("/papers")).json()["items"] == []
 
     _login(client, admin)
-    admin_rows = (await client.get("/papers")).json()
+    admin_rows = (await client.get("/papers")).json()["items"]
     assert [p["title"] for p in admin_rows] == ["internal roadmap"]
 
 
@@ -455,7 +455,7 @@ async def test_list_reports_chunk_counts(
     _login(client, user)
     assert (await _upload(client)).status_code == 201
 
-    rows = (await client.get("/papers")).json()
+    rows = (await client.get("/papers")).json()["items"]
 
     assert len(rows) == 1
     assert rows[0]["chunk_count"] >= 1
@@ -511,7 +511,7 @@ async def test_delete_from_another_org_is_404(
     # 404, not 403: the API must not confirm that another org's document exists.
     assert r.status_code == 404
     assert stored.exists(), "the owning org's file must be untouched"
-    assert (await client.get("/papers")).json() == []
+    assert (await client.get("/papers")).json()["items"] == []
 
 
 async def test_member_cannot_delete(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:

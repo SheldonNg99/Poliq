@@ -208,6 +208,19 @@ class PaperOut(BaseModel):
     chunk_count: int = 0
 
 
+class PaperPage(BaseModel):
+    """One page of library documents plus the metadata a paginator needs.
+
+    `total` is the count of every row the caller can see, not of the page, so the
+    client can render page numbers without counting what it has already loaded.
+    """
+
+    items: list[PaperOut]
+    total: int
+    limit: int
+    offset: int
+
+
 class EvalMetrics(BaseModel):
     n: int
     precision_at_5: float
@@ -283,6 +296,18 @@ class MemberOut(BaseModel):
     full_name: str | None
     role: MemberRole
     created_at: datetime
+
+
+class MemberPage(BaseModel):
+    """One page of organization members plus the metadata a paginator needs.
+
+    `total` is the count of every member of the organization, not of the page.
+    """
+
+    items: list[MemberOut]
+    total: int
+    limit: int
+    offset: int
 
 
 class ActiveOrgOut(BaseModel):

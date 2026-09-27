@@ -318,7 +318,7 @@ async def test_accept_invite_creates_user_and_membership(
     assert settings.auth_cookie_name in r.headers.get("set-cookie", "")
     listed = await client.get(f"/orgs/{org.id}/members")
     assert listed.status_code == 200
-    assert {m["email"] for m in listed.json()} == {"admin@corp.test", "teammate@corp.test"}
+    assert {m["email"] for m in listed.json()["items"]} == {"admin@corp.test", "teammate@corp.test"}
 
 
 async def test_accept_invite_links_an_existing_user(
@@ -570,3 +570,168 @@ async def test_member_cannot_read_eval_runs(
     )
     _login(client, member)
     assert (await client.get("/eval/runs")).status_code == 403
+
+
+async def _member_emails(
+    session_factory: async_sessionmaker[AsyncSession],
+    org_id: UUID,
+) -> set[str]:
+    """The emails currently holding a membership of `org_id`."""
+    async with session_factory() as session:
+        rows = (
+            await session.execute(
+                select(User.email)
+                .join(OrgMember, OrgMember.user_id == User.id)
+                .where(OrgMember.org_id == org_id)
+            )
+        ).scalars()
+        return set(rows.all())
+
+
+async def _add_member(
+    session_factory: async_sessionmaker[AsyncSession],
+    org: Organization,
+    *,
+    email: str,
+    role: str = MEMBER_ROLE,
+) -> User:
+    """Add a second person to `org` directly, bypassing the invitation flow."""
+    async with session_factory() as session:
+        user = User(
+            org_id=org.id,
+            email=email,
+            password_hash=hash_password(PASSWORD),
+            full_name=None,
+            role=MEMBER_ROLE,
+        )
+        session.add(user)
+        await session.flush()
+        session.add(OrgMember(org_id=org.id, user_id=user.id, role=role))
+        await session.commit()
+        return user
+
+
+async def test_members_paginate_with_total(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """`total` describes the whole roster, not the page, so a paginator can work."""
+    admin, org = await _make_user(session_factory)
+    for i in range(4):
+        await _add_member(session_factory, org, email=f"m{i}@corp.test")
+    _login(client, admin)
+
+    r = await client.get(f"/orgs/{org.id}/members?limit=2&offset=0")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["items"]) == 2
+    assert body["total"] == 5
+    assert body["limit"] == 2 and body["offset"] == 0
+
+    # Pages must not overlap: the id tiebreaker makes the order total.
+    second = (await client.get(f"/orgs/{org.id}/members?limit=2&offset=2")).json()
+    assert second["offset"] == 2
+    first_ids = {m["user_id"] for m in body["items"]}
+    assert first_ids.isdisjoint({m["user_id"] for m in second["items"]})
+
+    last = (await client.get(f"/orgs/{org.id}/members?limit=2&offset=4")).json()
+    assert len(last["items"]) == 1
+
+    # Past the end is an empty page, not an error.
+    beyond = (await client.get(f"/orgs/{org.id}/members?offset=99")).json()
+    assert beyond["items"] == [] and beyond["total"] == 5
+
+
+async def test_members_search_filters_and_resets_total(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    admin, org = await _make_user(session_factory)
+    await _add_member(session_factory, org, email="ada@corp.test")
+    await _add_member(session_factory, org, email="grace@corp.test")
+    _login(client, admin)
+
+    r = await client.get(f"/orgs/{org.id}/members?q=ada")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [m["email"] for m in body["items"]] == ["ada@corp.test"]
+    assert body["total"] == 1
+
+    # `total` must reflect the filter, otherwise the pager counts hidden rows.
+    assert (await client.get(f"/orgs/{org.id}/members?q=corp")).json()["total"] == 3
+    assert (await client.get(f"/orgs/{org.id}/members?q=nobody")).json()["items"] == []
+
+
+async def test_admin_can_remove_member(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    admin, org = await _make_user(session_factory)
+    teammate = await _add_member(session_factory, org, email="teammate@corp.test")
+    _login(client, admin)
+
+    r = await client.delete(f"/orgs/{org.id}/members/{teammate.id}")
+    assert r.status_code == 204, r.text
+
+    assert await _member_emails(session_factory, org.id) == {admin.email}
+    listed = (await client.get(f"/orgs/{org.id}/members")).json()
+    assert listed["total"] == 1
+    assert [m["email"] for m in listed["items"]] == [admin.email]
+
+
+async def test_member_cannot_remove_anyone(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    admin, org = await _make_user(session_factory)
+    other = await _add_member(session_factory, org, email="peer@corp.test")
+    _login(client, other)
+
+    # A plain member cannot remove the admin, nor a peer.
+    assert (await client.delete(f"/orgs/{org.id}/members/{admin.id}")).status_code == 403
+    assert (await client.delete(f"/orgs/{org.id}/members/{other.id}")).status_code == 403
+    assert len(await _memberships(session_factory, org.id)) == 2
+
+
+async def test_admin_cannot_remove_self(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """The caller is necessarily an admin, so letting them leave could strip the
+    organization of its last admin and leave nobody able to invite anyone back."""
+    admin, org = await _make_user(session_factory)
+    _login(client, admin)
+
+    r = await client.delete(f"/orgs/{org.id}/members/{admin.id}")
+    assert r.status_code == 409
+    assert r.json()["detail"] == "You cannot remove your own access"
+    assert await _member_emails(session_factory, org.id) == {admin.email}
+
+
+async def test_admin_can_remove_another_admin(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """Only self-removal is refused: the caller stays behind as the remaining admin."""
+    admin, org = await _make_user(session_factory)
+    second = await _add_member(session_factory, org, email="co@corp.test", role=ADMIN_ROLE)
+    _login(client, admin)
+
+    assert (await client.delete(f"/orgs/{org.id}/members/{second.id}")).status_code == 204
+    assert await _member_emails(session_factory, org.id) == {admin.email}
+
+
+async def test_remove_member_does_not_cross_tenants(
+    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """404, not 403: the API must not confirm that the person exists in Beta."""
+    admin_a, org_a = await _make_user(session_factory, org_name="Alpha")
+    admin_b, org_b = await _make_user(session_factory, email="admin@beta.test", org_name="Beta")
+    _login(client, admin_a)
+
+    r = await client.delete(f"/orgs/{org_a.id}/members/{admin_b.id}")
+    assert r.status_code == 404
+    assert r.json()["detail"] == "Member not found"
+    # Beta's roster is untouched.
+    assert len(await _memberships(session_factory, org_b.id)) == 1
+
+    # A user who is not a member of the org at all cannot remove anyone either.
+    outsider, _ = await _make_user(session_factory, email="out@corp.test", org_name="Gamma")
+    # A non-member is stopped by the membership check itself, which answers 404 so
+    # the response does not confirm that Alpha exists.
+    _login(client, outsider)
+    assert (await client.delete(f"/orgs/{org_a.id}/members/{admin_a.id}")).status_code == 404

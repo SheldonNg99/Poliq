@@ -34,7 +34,7 @@ function StaticLabel({ icon, label, title }: { icon: ReactNode; label: string; t
   return (
     <span
       title={title}
-      className="hidden sm:inline-flex items-center gap-1.5 text-2xs text-muted"
+      className="inline-flex items-center gap-1.5 text-2xs text-muted"
     >
       {icon}
       {label}
@@ -112,7 +112,7 @@ export function OrgSwitcher({ user, onSwitched }: Props) {
         <button
           title={user.email}
           aria-label={`Organization: ${activeOrg?.name ?? "none selected"}. Switch organization`}
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-2xs text-muted transition hover:bg-surface-2 hover:text-ink"
+          className="inline-flex items-center gap-1.5 rounded-sm px-2 py-1 text-2xs text-muted transition hover:bg-surface-2 hover:text-ink"
         >
           <Building2 className="h-3 w-3" />
           {activeOrg?.name ?? "Select organization"}

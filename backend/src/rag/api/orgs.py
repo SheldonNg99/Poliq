@@ -13,10 +13,11 @@ endpoint returns the raw token so the flow can be exercised end to end.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Response, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, HTTPException, Query, Response, status
+from sqlalchemy import func, or_, select
 
 from rag.api.auth import set_auth_cookie
 from rag.api.deps import (
@@ -43,6 +44,7 @@ from rag.schemas import (
     InviteCreate,
     InviteOut,
     MemberOut,
+    MemberPage,
     OrgOut,
     UserOut,
 )
@@ -82,37 +84,109 @@ def _bad_invite() -> HTTPException:
     )
 
 
-@router.get("/orgs/{org_id}/members", response_model=list[MemberOut])
+@router.get("/orgs/{org_id}/members", response_model=MemberPage)
 async def list_members(
     org_id: UUID,
     user: CurrentUser,
     session: DbSession,
-) -> list[MemberOut]:
-    """List the organization's members. Any member may read this."""
+    limit: Annotated[int, Query(ge=1, le=200)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+) -> MemberPage:
+    """List the organization's members. Any member may read this.
+
+    `total` counts every member of the organization with the search term applied,
+    so it describes the whole result set rather than the returned page.
+    """
     await require_org_member(org_id, user, session)
+
+    filters = [OrgMember.org_id == org_id]
+
+    term = (q or "").strip()
+    if term:
+        pattern = f"%{term}%"
+        filters.append(
+            or_(
+                User.email.ilike(pattern),
+                User.full_name.ilike(pattern),
+            )
+        )
+
+    total = (
+        await session.execute(
+            select(func.count(OrgMember.id))
+            .join(User, User.id == OrgMember.user_id)
+            .where(*filters)
+        )
+    ).scalar_one()
 
     rows = (
         (
             await session.execute(
                 select(OrgMember, User)
                 .join(User, User.id == OrgMember.user_id)
-                .where(OrgMember.org_id == org_id)
-                .order_by(OrgMember.created_at)
+                .where(*filters)
+                # `user_id` breaks ties so two members who joined in the same
+                # instant cannot swap between pages.
+                .order_by(OrgMember.created_at, OrgMember.user_id)
+                .limit(limit)
+                .offset(offset)
             )
         )
         .unique()
         .all()
     )
-    return [
-        MemberOut(
-            user_id=member.user_id,
-            email=member_user.email,
-            full_name=member_user.full_name,
-            role=member.role,
-            created_at=member.created_at,
+    return MemberPage(
+        items=[
+            MemberOut(
+                user_id=member.user_id,
+                email=member_user.email,
+                full_name=member_user.full_name,
+                role=member.role,
+                created_at=member.created_at,
+            )
+            for member, member_user in rows
+        ],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@router.delete("/orgs/{org_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    org_id: UUID,
+    user_id: UUID,
+    user: CurrentUser,
+    session: DbSession,
+) -> None:
+    """Remove a member's access to this organization.
+
+    Admin-only, and the target must be a member of *this* organization: a user id
+    from another tenant answers 404 rather than 403, matching the document
+    library, so the API never confirms that a person exists elsewhere.
+
+    Self-removal is refused because the caller is necessarily an admin here, so
+    letting them leave could strip the organization of its last admin and leave
+    nobody able to invite anyone back. Because they cannot remove themselves, the
+    organization always keeps at least one admin and no separate last-admin check
+    is needed. 409, since the request is otherwise well formed.
+    """
+    await require_org_admin(org_id, user, session)
+
+    stmt = select(OrgMember).where(OrgMember.org_id == org_id, OrgMember.user_id == user_id)
+    member = (await session.execute(stmt)).scalar_one_or_none()
+    if member is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
+
+    if member.user_id == user.id:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="You cannot remove your own access",
         )
-        for member, member_user in rows
-    ]
+
+    await session.delete(member)
+    await session.commit()
 
 
 @router.post(

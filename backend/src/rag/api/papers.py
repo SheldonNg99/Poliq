@@ -19,7 +19,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from rag.api.deps import (
     ActiveOrgDep,
@@ -41,7 +41,7 @@ from rag.ingestion.upload import (
 )
 from rag.models import Chunk, Paper
 from rag.retrieval.scope import visible_to
-from rag.schemas import PaperOut
+from rag.schemas import PaperOut, PaperPage
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 log = get_logger(__name__)
@@ -151,19 +151,50 @@ async def upload_paper(
     return out
 
 
-@router.get("", response_model=list[PaperOut])
+@router.get("", response_model=PaperPage)
 async def list_papers(
     active: ActiveOrgDep,
     session: DbSession,
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, Query(ge=1, le=200)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-) -> list[PaperOut]:
-    """List the caller's org's documents, newest first.
+    q: Annotated[str | None, Query(max_length=200)] = None,
+) -> PaperPage:
+    """List the caller's org's documents, newest first, one page at a time.
 
     Applies the same visibility rule as retrieval: members see `normal` documents,
     admins also see `sensitive` ones. Newly uploaded documents are `normal`.
+
+    `total` counts every row the caller can see under the same org and visibility
+    filter, with the search term applied, so it describes the whole result set
+    rather than the returned page.
+
+    `q` is a single substring match over the fields the library filter already
+    covered (title, authors, arXiv id, filename), done in the database because
+    client-side filtering would only ever see the one page that was loaded.
     """
     visibility = Paper.visibility.in_(visible_to(active.role))
+    filters = [Paper.org_id == active.org_id, visibility]
+
+    term = (q or "").strip()
+    if term:
+        # A leading wildcard forces a sequential scan, but the table is one
+        # organization's documents, not a public corpus, so the cap on `limit`
+        # already keeps a single request cheap.
+        pattern = f"%{term}%"
+        filters.append(
+            or_(
+                Paper.title.ilike(pattern),
+                Paper.authors.ilike(pattern),
+                Paper.arxiv_id.ilike(pattern),
+                Paper.filename.ilike(pattern),
+                Paper.primary_category.ilike(pattern),
+            )
+        )
+
+    total = (
+        await session.execute(select(func.count(Paper.id)).where(*filters))
+    ).scalar_one()
+
     chunk_counts = (
         select(Chunk.paper_id, func.count(Chunk.id).label("n"))
         .where(Chunk.org_id == active.org_id)
@@ -173,18 +204,21 @@ async def list_papers(
     stmt = (
         select(Paper, func.coalesce(chunk_counts.c.n, 0))
         .outerjoin(chunk_counts, chunk_counts.c.paper_id == Paper.id)
-        .where(Paper.org_id == active.org_id, visibility)
-        .order_by(Paper.created_at.desc())
+        .where(*filters)
+        # `id` breaks ties: without it two documents uploaded in the same
+        # transaction can swap places between pages and a row can be shown twice
+        # or skipped entirely.
+        .order_by(Paper.created_at.desc(), Paper.id.desc())
         .limit(limit)
         .offset(offset)
     )
 
-    out: list[PaperOut] = []
+    items: list[PaperOut] = []
     for paper, n_chunks in (await session.execute(stmt)).all():
         dto = PaperOut.model_validate(paper)
         dto.chunk_count = n_chunks
-        out.append(dto)
-    return out
+        items.append(dto)
+    return PaperPage(items=items, total=total, limit=limit, offset=offset)
 
 
 @router.delete("/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)

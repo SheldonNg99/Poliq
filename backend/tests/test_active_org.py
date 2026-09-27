@@ -189,7 +189,7 @@ async def _switch(client: AsyncClient, org_id: UUID) -> Any:
 async def _listed(client: AsyncClient) -> list[dict[str, Any]]:
     r = await client.get("/papers")
     assert r.status_code == 200, r.text
-    return r.json()
+    return r.json()["items"]
 
 
 async def _listed_ids(client: AsyncClient) -> set[str]:
