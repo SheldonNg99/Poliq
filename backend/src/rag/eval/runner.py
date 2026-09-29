@@ -4,7 +4,7 @@ import asyncio
 import json
 import subprocess
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -39,7 +39,7 @@ def _git_sha() -> str | None:
             ["git", "rev-parse", "--short", "HEAD"],
             stderr=subprocess.DEVNULL,
         ).decode().strip()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return None
 
 
@@ -131,8 +131,8 @@ async def run_eval(
         "ragas_faithfulness": None if ragas is None else ragas.faithfulness,
     }
 
-    out_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    await asyncio.to_thread(out_dir.mkdir, parents=True, exist_ok=True)
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     payload = {
         "created_at": timestamp,
         "git_sha": _git_sha(),

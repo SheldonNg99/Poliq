@@ -55,6 +55,6 @@ async def run_ragas(
             answer_relevancy=float(result["answer_relevancy"]),
             faithfulness=float(result["faithfulness"]),
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("ragas_eval_failed", error=str(exc))
         return RagasMetrics(None, None, None, None)

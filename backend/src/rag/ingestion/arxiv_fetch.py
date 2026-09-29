@@ -61,7 +61,7 @@ async def fetch_papers(query: str, max_results: int) -> list[ArxivPaper]:
             arxiv_id = _normalize_arxiv_id(r.entry_id)
             try:
                 pdf_bytes = await _download_pdf(http, r.pdf_url)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 log.warning("pdf_download_failed", arxiv_id=arxiv_id, error=str(exc))
                 continue
             text = await asyncio.to_thread(extract_pdf_text, pdf_bytes)

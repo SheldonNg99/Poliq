@@ -115,7 +115,7 @@ async def ingest_corpus(
             chunks_total += n
             if n > 0:
                 papers_done += 1
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             log.exception("ingest_paper_failed", arxiv_id=p.arxiv_id, error=str(exc))
             await session.rollback()
 

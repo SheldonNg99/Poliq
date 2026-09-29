@@ -40,8 +40,8 @@ async def main() -> None:
 
     configure_logging()
     log = get_logger("eval")
-    test_set = Path(args.test_set).resolve()
-    out_dir = Path(args.out_dir).resolve()
+    test_set = await asyncio.to_thread(Path(args.test_set).resolve)
+    out_dir = await asyncio.to_thread(Path(args.out_dir).resolve)
     log.info(
         "eval_start",
         test_set=str(test_set),
@@ -64,18 +64,18 @@ async def main() -> None:
     )
 
     m = payload["metrics"]
-    print()  # noqa: T201
-    print("=== Eval Summary ===")  # noqa: T201
-    print(f"N:               {m['n']}")  # noqa: T201
-    print(f"Precision@5:     {m['precision_at_5']:.4f}")  # noqa: T201
-    print(f"Recall@5:        {m['recall_at_5']:.4f}")  # noqa: T201
-    print(f"MRR:             {m['mrr']:.4f}")  # noqa: T201
-    print(f"Faithfulness:    {m['faithfulness']:.4f}")  # noqa: T201
+    print()
+    print("=== Eval Summary ===")
+    print(f"N:               {m['n']}")
+    print(f"Precision@5:     {m['precision_at_5']:.4f}")
+    print(f"Recall@5:        {m['recall_at_5']:.4f}")
+    print(f"MRR:             {m['mrr']:.4f}")
+    print(f"Faithfulness:    {m['faithfulness']:.4f}")
     if m["ragas_context_precision"] is not None:
-        print(f"RAGAS ctx prec:  {m['ragas_context_precision']:.4f}")  # noqa: T201
-        print(f"RAGAS ctx rec:   {m['ragas_context_recall']:.4f}")  # noqa: T201
-        print(f"RAGAS ans rel:   {m['ragas_answer_relevancy']:.4f}")  # noqa: T201
-        print(f"RAGAS faith:     {m['ragas_faithfulness']:.4f}")  # noqa: T201
+        print(f"RAGAS ctx prec:  {m['ragas_context_precision']:.4f}")
+        print(f"RAGAS ctx rec:   {m['ragas_context_recall']:.4f}")
+        print(f"RAGAS ans rel:   {m['ragas_answer_relevancy']:.4f}")
+        print(f"RAGAS faith:     {m['ragas_faithfulness']:.4f}")
 
 
 if __name__ == "__main__":

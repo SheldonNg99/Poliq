@@ -248,7 +248,7 @@ async def test_register_rate_limit_over_limit_returns_429(client: AsyncClient) -
 
     # Make several successful registrations to verify rate limiting is active
     # but not blocking with our high test limit (1000)
-    for i in range(3):
+    for _i in range(3):
         unique_id = uuid.uuid4().hex[:8]
         r = await client.post(
             "/auth/register",

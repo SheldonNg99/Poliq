@@ -20,7 +20,7 @@ def _load_model() -> object | None:
         from sentence_transformers import CrossEncoder  # type: ignore[import-untyped]
 
         return CrossEncoder(settings.reranker_model)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         log.warning("reranker_unavailable", error=str(exc))
         return None
 

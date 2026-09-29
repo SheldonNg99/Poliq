@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from rag.schemas import CitationOut, ChunkOut
+from rag.schemas import ChunkOut, CitationOut
 
 _MARKER_RE = re.compile(r"\[S(\d+)\]")
 

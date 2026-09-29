@@ -16,7 +16,6 @@ import re
 from pathlib import Path
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from rag.core.llm import claude_message
 from rag.core.logging import configure_logging, get_logger
@@ -70,10 +69,10 @@ async def main() -> None:
     args = parser.parse_args()
 
     configure_logging()
-    out_path = Path(args.out).resolve()
+    out_path = await asyncio.to_thread(Path(args.out).resolve)
     random.seed(args.seed)
 
-    async with SessionLocal() as session:  # type: AsyncSession
+    async with SessionLocal() as session:
         org = await ensure_org(session, args.org)
         await session.commit()
         rows = (
