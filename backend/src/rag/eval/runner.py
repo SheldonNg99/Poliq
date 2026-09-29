@@ -35,8 +35,11 @@ class _CaseResult:
 
 def _git_sha() -> str | None:
     try:
+        # git is intentionally resolved through PATH: the image installs it without
+        # a fixed prefix, and the SHA is optional metadata, so a missing git just
+        # yields None rather than failing the eval run.
         return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],
+            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
             stderr=subprocess.DEVNULL,
         ).decode().strip()
     except Exception:

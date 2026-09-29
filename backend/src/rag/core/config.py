@@ -25,7 +25,10 @@ class Settings(BaseSettings):
 
     database_url: str = Field(default="postgresql+asyncpg://rag:rag@postgres:5432/rag")
 
-    api_host: str = Field(default="0.0.0.0")
+    # Binding to all interfaces is required: the app runs in a container and
+    # docker-compose publishes the port from the container network namespace.
+    # 127.0.0.1 here would make the API unreachable from outside the container.
+    api_host: str = Field(default="0.0.0.0")  # noqa: S104
     api_port: int = Field(default=8000)
     log_level: str = Field(default="INFO")
     cors_origins: str = Field(default="http://localhost:3000")
