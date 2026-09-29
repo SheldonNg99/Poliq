@@ -39,6 +39,35 @@ jobs:
       - name: typecheck
         working-directory: backend
         run: mypy src
+      # tests/conftest.py deliberately derives a *disposable* database named
+      # `rag_test` from DATABASE_URL (it truncates tables between tests), and the
+      # pgvector service only creates DATABASE_URL's database. Create the derived
+      # one so the suite has somewhere safe to write.
+      - name: create test database
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql+asyncpg://rag:rag@localhost:5432/rag
+        run: |
+          python - <<'PY'
+          import asyncio
+          import os
+
+          import asyncpg
+
+
+          async def main() -> None:
+              dsn = os.environ["DATABASE_URL"].replace("+asyncpg", "")
+              conn = await asyncpg.connect(dsn)
+              try:
+                  exists = await conn.fetchval("SELECT 1 FROM pg_database WHERE datname = 'rag_test'")
+                  if not exists:
+                      await conn.execute("CREATE DATABASE rag_test")
+              finally:
+                  await conn.close()
+
+
+          asyncio.run(main())
+          PY
       - name: tests
         working-directory: backend
         env:
