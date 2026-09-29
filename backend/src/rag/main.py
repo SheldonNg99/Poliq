@@ -64,9 +64,16 @@ app.add_middleware(
 app.state.limiter = auth_routes.limiter
 
 
-def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> Response:
-    """Custom rate limit handler that includes Retry-After header."""
-    import time
+def rate_limit_exceeded_handler(request: Request, exc: Exception) -> Response:
+    """Custom rate limit handler that includes Retry-After header.
+
+    Starlette types registered handlers as taking a bare `Exception` (lookup is
+    by MRO, so the handler may in principle be reached with a superclass), which
+    is why the parameter is `Exception` and `RateLimitExceeded` is narrowed below
+    to reach `detail`. The handler is only registered for `RateLimitExceeded`.
+    """
+    if not isinstance(exc, RateLimitExceeded):
+        raise exc
 
     response = JSONResponse({"error": f"Rate limit exceeded: {exc.detail}"}, status_code=429)
     # Inject slowapi's standard rate limit headers

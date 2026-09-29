@@ -24,9 +24,9 @@ async def run_ragas(
     """Best-effort RAGAS evaluation. If ragas isn't installed, returns all-None
     so the surrounding harness can still report custom metrics."""
     try:
-        from datasets import Dataset  # type: ignore[import-untyped]
-        from ragas import evaluate  # type: ignore[import-untyped]
-        from ragas.metrics import (  # type: ignore[import-untyped]
+        from datasets import Dataset  # type: ignore[import-not-found]
+        from ragas import evaluate  # type: ignore[import-not-found]
+        from ragas.metrics import (  # type: ignore[import-not-found]
             answer_relevancy,
             context_precision,
             context_recall,

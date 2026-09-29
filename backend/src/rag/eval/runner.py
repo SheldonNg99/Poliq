@@ -138,9 +138,13 @@ async def run_eval(
 
     await asyncio.to_thread(out_dir.mkdir, parents=True, exist_ok=True)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    payload = {
+    git_sha = _git_sha()
+    # Annotated because `dict` is invariant: an inferred
+    # `dict[str, int | str | ...]` would not be assignable to the declared
+    # `dict[str, object]` return type.
+    payload: dict[str, object] = {
         "created_at": timestamp,
-        "git_sha": _git_sha(),
+        "git_sha": git_sha,
         "top_k": top_k,
         "metrics": metrics,
         "cases": [asdict(cr) for cr in case_results],
@@ -155,7 +159,7 @@ async def run_eval(
         session.add(
             EvalRun(
                 org_id=org_id,
-                git_sha=payload["git_sha"],
+                git_sha=git_sha,
                 config_json=json.dumps({"top_k": top_k}),
                 metrics_json=json.dumps(metrics),
             )

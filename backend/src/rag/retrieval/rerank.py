@@ -17,9 +17,12 @@ def _load_model() -> object | None:
     if not settings.reranker_model:
         return None
     try:
-        from sentence_transformers import CrossEncoder  # type: ignore[import-untyped]
+        from sentence_transformers import CrossEncoder
 
-        return CrossEncoder(settings.reranker_model)
+        # Annotate as the declared return type so an untyped third-party
+        # constructor doesn't leak `Any` out of this function.
+        model: object = CrossEncoder(settings.reranker_model)
+        return model
     except Exception as exc:
         log.warning("reranker_unavailable", error=str(exc))
         return None

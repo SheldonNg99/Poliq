@@ -60,26 +60,26 @@ def reciprocal_rank_fusion(
             rrf_score=1.0 / (k + hit.rank),
         )
 
-    for hit in semantic:
-        existing = by_id.get(hit.chunk_id)
+    for sem_hit in semantic:
+        existing = by_id.get(sem_hit.chunk_id)
         if existing is None:
-            by_id[hit.chunk_id] = _Fused(
-                chunk_id=hit.chunk_id,
-                paper_id=hit.paper_id,
-                arxiv_id=hit.arxiv_id,
-                paper_title=hit.paper_title,
-                section=hit.section,
-                content=hit.content,
+            by_id[sem_hit.chunk_id] = _Fused(
+                chunk_id=sem_hit.chunk_id,
+                paper_id=sem_hit.paper_id,
+                arxiv_id=sem_hit.arxiv_id,
+                paper_title=sem_hit.paper_title,
+                section=sem_hit.section,
+                content=sem_hit.content,
                 bm25_score=None,
-                semantic_score=hit.score,
+                semantic_score=sem_hit.score,
                 bm25_rank=None,
-                semantic_rank=hit.rank,
-                rrf_score=1.0 / (k + hit.rank),
+                semantic_rank=sem_hit.rank,
+                rrf_score=1.0 / (k + sem_hit.rank),
             )
         else:
-            existing.semantic_score = hit.score
-            existing.semantic_rank = hit.rank
-            existing.rrf_score += 1.0 / (k + hit.rank)
+            existing.semantic_score = sem_hit.score
+            existing.semantic_rank = sem_hit.rank
+            existing.rrf_score += 1.0 / (k + sem_hit.rank)
 
     return sorted(by_id.values(), key=lambda x: x.rrf_score, reverse=True)
 
