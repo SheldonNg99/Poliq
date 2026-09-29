@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { login } from "@/lib/api";
@@ -85,12 +84,6 @@ function LoginForm() {
           </form>
         </div>
 
-        <p className="mt-4 text-center text-2xs text-muted">
-          No account?{" "}
-          <Link href="/signup" className="text-accent hover:text-accent">
-            Create one
-          </Link>
-        </p>
       </div>
     </div>
   );
