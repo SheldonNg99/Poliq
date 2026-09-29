@@ -23,10 +23,7 @@ _JSON_RE = re.compile(r"\{.*\}", re.DOTALL)
 
 
 async def _judge_claim(claim: ParsedClaim, sources_text: str) -> float:
-    user = (
-        f"<sources>\n{sources_text}\n</sources>\n\n"
-        f"<claim>\n{claim.text}\n</claim>"
-    )
+    user = f"<sources>\n{sources_text}\n</sources>\n\n<claim>\n{claim.text}\n</claim>"
     raw = await claude_message(
         _JUDGE_SYSTEM,
         [{"role": "user", "content": user}],
@@ -65,9 +62,7 @@ async def score_grounding(
         cited_chunks = [lookup[m] for m in c.markers if m in lookup]
         if not cited_chunks:
             return GroundingScore(marker=",".join(c.markers), entailment=0.0, grounded=False)
-        sources_text = "\n\n".join(
-            f"[{m}] {lookup[m].content}" for m in c.markers if m in lookup
-        )
+        sources_text = "\n\n".join(f"[{m}] {lookup[m].content}" for m in c.markers if m in lookup)
         ent = await _judge_claim(c, sources_text)
         return GroundingScore(
             marker=",".join(c.markers),

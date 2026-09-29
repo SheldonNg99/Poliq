@@ -25,9 +25,7 @@ def test_overlap_creates_repetition_between_chunks() -> None:
     assert len(chunks) >= 2
     # The tail of chunk 0 should appear in the head of chunk 1.
     tail = chunks[0].content[-40:]
-    assert any(
-        word in chunks[1].content for word in tail.split() if word.startswith("alpha-")
-    )
+    assert any(word in chunks[1].content for word in tail.split() if word.startswith("alpha-"))
 
 
 def test_section_boundary_detected() -> None:

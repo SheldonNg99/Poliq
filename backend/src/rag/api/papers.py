@@ -191,9 +191,7 @@ async def list_papers(
             )
         )
 
-    total = (
-        await session.execute(select(func.count(Paper.id)).where(*filters))
-    ).scalar_one()
+    total = (await session.execute(select(func.count(Paper.id)).where(*filters))).scalar_one()
 
     chunk_counts = (
         select(Chunk.paper_id, func.count(Chunk.id).label("n"))

@@ -93,9 +93,7 @@ def chunk_text(
                 ids = enc.encode(s)
                 for start in range(0, len(ids), size - over):
                     piece = enc.decode(ids[start : start + size])
-                    chunks.append(
-                        TextChunk(idx, piece, min(size, len(ids) - start), section_name)
-                    )
+                    chunks.append(TextChunk(idx, piece, min(size, len(ids) - start), section_name))
                     idx += 1
                 i += 1
                 continue

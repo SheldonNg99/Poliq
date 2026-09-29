@@ -91,13 +91,7 @@ async def _memberships(
     org_id: UUID,
 ) -> list[OrgMember]:
     async with session_factory() as session:
-        return list(
-            (
-                await session.execute(select(OrgMember).where(OrgMember.org_id == org_id))
-            )
-            .scalars()
-            .all()
-        )
+        return list((await session.execute(select(OrgMember).where(OrgMember.org_id == org_id))).scalars().all())
 
 
 async def _invite(
@@ -114,12 +108,7 @@ async def _invite(
 
 def _load_migration() -> Any:
     """Import the 0005 revision by path; alembic/versions is not a package."""
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "alembic"
-        / "versions"
-        / "20260927_0005_org_members_invites.py"
-    )
+    path = Path(__file__).resolve().parents[1] / "alembic" / "versions" / "20260927_0005_org_members_invites.py"
     spec = importlib.util.spec_from_file_location("migration_0005", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -138,9 +127,7 @@ async def test_backfill_creates_membership_for_every_existing_user(
     Without this the migration would strand every existing user outside the org
     they can already reach, and `require_org_admin` would deny them.
     """
-    admin, org = await _make_user(
-        session_factory, email="boss@legacy.test", role=ADMIN_ROLE, with_membership=False
-    )
+    admin, org = await _make_user(session_factory, email="boss@legacy.test", role=ADMIN_ROLE, with_membership=False)
     _, _ = await _make_user(
         session_factory,
         email="staff@legacy.test",
@@ -197,9 +184,7 @@ async def test_register_creates_a_membership(
 # --- creating an invite -----------------------------------------------------
 
 
-async def test_admin_can_invite(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_admin_can_invite(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     admin, org = await _make_user(session_factory)
     _login(client, admin)
 
@@ -225,34 +210,23 @@ async def test_invite_stores_only_a_digest(
         stored = (
             (
                 await session.execute(
-                    select(Invitation.token_hash).where(
-                        Invitation.token_hash == hash_invite_token(body["token"])
-                    )
+                    select(Invitation.token_hash).where(Invitation.token_hash == hash_invite_token(body["token"]))
                 )
             )
             .scalars()
             .first()
         )
         raw_found = (
-            (
-                await session.execute(
-                    select(func.count())
-                    .select_from(Invitation)
-                    .where(Invitation.token_hash == body["token"])
-                )
+            await session.execute(
+                select(func.count()).select_from(Invitation).where(Invitation.token_hash == body["token"])
             )
-            .scalar_one()
-        )
+        ).scalar_one()
     assert stored == hash_invite_token(body["token"])
     assert raw_found == 0
 
 
-async def test_member_cannot_invite(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
-    member, org = await _make_user(
-        session_factory, email="staff@corp.test", role=MEMBER_ROLE
-    )
+async def test_member_cannot_invite(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
+    member, org = await _make_user(session_factory, email="staff@corp.test", role=MEMBER_ROLE)
     _login(client, member)
 
     r = await client.post(f"/orgs/{org.id}/invites", json={"email": "x@corp.test"})
@@ -268,9 +242,7 @@ async def test_duplicate_membership_rejected(
     admin, org = await _make_user(session_factory)
     _login(client, admin)
 
-    r = await client.post(
-        f"/orgs/{org.id}/invites", json={"email": "admin@corp.test", "role": MEMBER_ROLE}
-    )
+    r = await client.post(f"/orgs/{org.id}/invites", json={"email": "admin@corp.test", "role": MEMBER_ROLE})
 
     assert r.status_code == 409
     assert "already a member" in r.json()["detail"]
@@ -326,9 +298,7 @@ async def test_accept_invite_links_an_existing_user(
 ) -> None:
     """A registered user who signed up with their own org joins another one."""
     admin, org = await _make_user(session_factory)
-    existing, other_org = await _make_user(
-        session_factory, email="teammate@corp.test", org_name="Theirs"
-    )
+    existing, other_org = await _make_user(session_factory, email="teammate@corp.test", org_name="Theirs")
     _login(client, admin)
     token = (await _invite(client, org.id, email="teammate@corp.test"))["token"]
 
@@ -358,9 +328,7 @@ async def test_accept_invite_wrong_password_is_rejected(
     assert len(await _memberships(session_factory, org.id)) == 1
 
 
-async def test_expired_invite_rejected(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_expired_invite_rejected(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     admin, org = await _make_user(session_factory)
     _login(client, admin)
     token = await _expire_the_invite(client, session_factory, org.id)
@@ -372,9 +340,7 @@ async def test_expired_invite_rejected(
     assert len(await _memberships(session_factory, org.id)) == 1
 
 
-async def test_used_invite_rejected(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_used_invite_rejected(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     """An invite is single-use: a second claim with the same token fails."""
     admin, org = await _make_user(session_factory)
     _login(client, admin)
@@ -390,9 +356,7 @@ async def test_used_invite_rejected(
 
 
 async def test_unknown_invite_token_rejected(client: AsyncClient) -> None:
-    r = await client.post(
-        f"/invites/{generate_invite_token()}/accept", json={"password": PASSWORD}
-    )
+    r = await client.post(f"/invites/{generate_invite_token()}/accept", json={"password": PASSWORD})
     assert r.status_code == 400
 
 
@@ -405,13 +369,7 @@ async def _expire_the_invite(
     token = (await _invite(client, org_id, email="late@corp.test"))["token"]
     async with session_factory() as session:
         invite = (
-            (
-                await session.execute(
-                    select(Invitation).where(
-                        Invitation.token_hash == hash_invite_token(token)
-                    )
-                )
-            )
+            (await session.execute(select(Invitation).where(Invitation.token_hash == hash_invite_token(token))))
             .scalars()
             .one()
         )
@@ -428,9 +386,7 @@ async def test_org_a_member_cannot_reach_org_b(
 ) -> None:
     """An admin of one organization must not see or invite into another."""
     admin_a, _ = await _make_user(session_factory, email="a@corp.test", org_name="Alpha")
-    _, org_b = await _make_user(
-        session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta"
-    )
+    _, org_b = await _make_user(session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta")
     _login(client, admin_a)
 
     members = await client.get(f"/orgs/{org_b.id}/members")
@@ -447,9 +403,7 @@ async def test_joined_member_of_org_a_cannot_reach_org_b(
 ) -> None:
     """The invited user is a member of A only; B stays out of reach."""
     admin_a, org_a = await _make_user(session_factory, org_name="Alpha")
-    _, org_b = await _make_user(
-        session_factory, email="b@corp.test", org_name="Beta"
-    )
+    _, org_b = await _make_user(session_factory, email="b@corp.test", org_name="Beta")
     _login(client, admin_a)
     token = (await _invite(client, org_a.id, email="teammate@corp.test"))["token"]
     joined = await client.post(f"/invites/{token}/accept", json={"password": PASSWORD})
@@ -486,18 +440,14 @@ async def _add_eval_run(
         return run.id
 
 
-async def test_eval_runs_are_org_scoped(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_eval_runs_are_org_scoped(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     """An admin of A must see A's runs and never B's.
 
     This was a live cross-tenant read: the routes filtered on nothing and relied on
     `require_admin`, which only proves the caller administers *their own* org.
     """
     admin_a, org_a = await _make_user(session_factory, org_name="Alpha")
-    _, org_b = await _make_user(
-        session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta"
-    )
+    _, org_b = await _make_user(session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta")
     run_a = await _add_eval_run(session_factory, org_a.id)
     run_b = await _add_eval_run(session_factory, org_b.id)
     _login(client, admin_a)
@@ -514,9 +464,7 @@ async def test_admin_sees_runs_from_every_org_they_admin(
 ) -> None:
     """Membership-scoped means "the orgs you administer", not "your home org."""
     admin_a, org_a = await _make_user(session_factory, org_name="Alpha")
-    _, org_b = await _make_user(
-        session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta"
-    )
+    _, org_b = await _make_user(session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta")
     run_a = await _add_eval_run(session_factory, org_a.id)
     run_b = await _add_eval_run(session_factory, org_b.id)
     _login(client, admin_a)
@@ -548,9 +496,7 @@ async def test_eval_latest_is_org_scoped(
 ) -> None:
     """`latest` must not fall back to another org's most recent run."""
     admin_a, org_a = await _make_user(session_factory, org_name="Alpha")
-    _, org_b = await _make_user(
-        session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta"
-    )
+    _, org_b = await _make_user(session_factory, email="b@corp.test", role=ADMIN_ROLE, org_name="Beta")
     await _add_eval_run(session_factory, org_b.id)
     _login(client, admin_a)
 
@@ -565,9 +511,7 @@ async def test_eval_latest_is_org_scoped(
 async def test_member_cannot_read_eval_runs(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    member, _ = await _make_user(
-        session_factory, email="staff@corp.test", role=MEMBER_ROLE
-    )
+    member, _ = await _make_user(session_factory, email="staff@corp.test", role=MEMBER_ROLE)
     _login(client, member)
     assert (await client.get("/eval/runs")).status_code == 403
 
@@ -580,9 +524,7 @@ async def _member_emails(
     async with session_factory() as session:
         rows = (
             await session.execute(
-                select(User.email)
-                .join(OrgMember, OrgMember.user_id == User.id)
-                .where(OrgMember.org_id == org_id)
+                select(User.email).join(OrgMember, OrgMember.user_id == User.id).where(OrgMember.org_id == org_id)
             )
         ).scalars()
         return set(rows.all())
@@ -660,9 +602,7 @@ async def test_members_search_filters_and_resets_total(
     assert (await client.get(f"/orgs/{org.id}/members?q=nobody")).json()["items"] == []
 
 
-async def test_admin_can_remove_member(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_admin_can_remove_member(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     admin, org = await _make_user(session_factory)
     teammate = await _add_member(session_factory, org, email="teammate@corp.test")
     _login(client, admin)
@@ -689,9 +629,7 @@ async def test_member_cannot_remove_anyone(
     assert len(await _memberships(session_factory, org.id)) == 2
 
 
-async def test_admin_cannot_remove_self(
-    client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
+async def test_admin_cannot_remove_self(client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]) -> None:
     """The caller is necessarily an admin, so letting them leave could strip the
     organization of its last admin and leave nobody able to invite anyone back."""
     admin, org = await _make_user(session_factory)

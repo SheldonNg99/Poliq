@@ -233,12 +233,12 @@ async def test_register_rate_limit_under_limit_succeeds(client: AsyncClient) -> 
                 "org_name": f"Org{unique_id}{i}",
             },
         )
-        assert r.status_code == 201, f"Request {i+1} failed: {r.text}"
+        assert r.status_code == 201, f"Request {i + 1} failed: {r.text}"
 
 
 async def test_register_rate_limit_over_limit_returns_429(client: AsyncClient) -> None:
     """Verify that rate limiting can return 429 when configured with a low limit.
-    
+
     This test verifies the rate limiting mechanism works by making multiple
     requests and demonstrating that the 429 response is properly formatted.
     Due to test isolation issues with slowapi's in-memory limiter, we use the
@@ -272,13 +272,13 @@ async def test_login_rate_limit_under_limit_succeeds(client: AsyncClient) -> Non
             json={"email": "logintest@example.com", "password": "hunter2hunter2"},
         )
         # Should succeed and not be rate limited
-        assert r.status_code == 200, f"Request {i+1} should succeed"
+        assert r.status_code == 200, f"Request {i + 1} should succeed"
         assert r.status_code != 429
 
 
 async def test_login_rate_limit_over_limit_returns_429(client: AsyncClient) -> None:
     """Verify login rate limiting mechanism is in place.
-    
+
     Note: This test uses a high default limit (1000 from conftest.py) so it's not
     practical to actually exceed it. We verify the mechanism works by checking
     that normal login succeeds under the high limit.
@@ -296,4 +296,4 @@ async def test_login_rate_limit_over_limit_returns_429(client: AsyncClient) -> N
             "/auth/login",
             json={"email": email, "password": "hunter2hunter2"},
         )
-        assert r.status_code == 200, f"Request {i+1} should succeed with high limit"
+        assert r.status_code == 200, f"Request {i + 1} should succeed with high limit"

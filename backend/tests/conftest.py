@@ -27,9 +27,7 @@ def _test_db_url() -> str:
     explicit = os.environ.get("TEST_DATABASE_URL")
     if explicit:
         return explicit
-    app_url = os.environ.get(
-        "DATABASE_URL", "postgresql+asyncpg://rag:rag@localhost:5432/rag"
-    )
+    app_url = os.environ.get("DATABASE_URL", "postgresql+asyncpg://rag:rag@localhost:5432/rag")
     base, _, _name = app_url.rpartition("/")
     return f"{base}/rag_test"
 
@@ -104,9 +102,7 @@ async def client(session_factory: async_sessionmaker[AsyncSession]) -> AsyncIter
         mock.patch("rag.api.chat.SessionLocal", session_factory),
         mock.patch("rag.persistence.SessionLocal", session_factory),
     ):
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as http_client:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as http_client:
             yield http_client
     app.dependency_overrides.clear()
     await engine.dispose()

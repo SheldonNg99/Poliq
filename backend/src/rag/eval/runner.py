@@ -38,10 +38,14 @@ def _git_sha() -> str | None:
         # git is intentionally resolved through PATH: the image installs it without
         # a fixed prefix, and the SHA is optional metadata, so a missing git just
         # yields None rather than failing the eval run.
-        return subprocess.check_output(
-            ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
-            stderr=subprocess.DEVNULL,
-        ).decode().strip()
+        return (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],  # noqa: S607
+                stderr=subprocess.DEVNULL,
+            )
+            .decode()
+            .strip()
+        )
     except Exception:
         return None
 
@@ -98,9 +102,7 @@ async def run_eval(
         )
 
     async with SessionLocal() as session:
-        case_results = await asyncio.gather(
-            *(_run_case(session, c, top_k, org_id) for c in cases)
-        )
+        case_results = await asyncio.gather(*(_run_case(session, c, top_k, org_id) for c in cases))
 
     retrieval_results = [
         RetrievalResult(

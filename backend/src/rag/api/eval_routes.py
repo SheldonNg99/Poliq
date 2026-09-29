@@ -62,12 +62,7 @@ async def list_runs(
         return []
     # `org_id.in_` also excludes the NULL left by runs recorded before 0005, so a
     # legacy row becomes invisible rather than visible to every admin.
-    stmt = (
-        select(EvalRun)
-        .where(EvalRun.org_id.in_(org_ids))
-        .order_by(EvalRun.created_at.desc())
-        .limit(limit)
-    )
+    stmt = select(EvalRun).where(EvalRun.org_id.in_(org_ids)).order_by(EvalRun.created_at.desc()).limit(limit)
     return [_to_out(run) for run in (await session.execute(stmt)).scalars().all()]
 
 
@@ -79,12 +74,7 @@ async def latest_run(
     org_ids = await _admin_org_ids(user.id, session)
     if not org_ids:
         raise _NO_RUNS
-    stmt = (
-        select(EvalRun)
-        .where(EvalRun.org_id.in_(org_ids))
-        .order_by(EvalRun.created_at.desc())
-        .limit(1)
-    )
+    stmt = select(EvalRun).where(EvalRun.org_id.in_(org_ids)).order_by(EvalRun.created_at.desc()).limit(1)
     run = (await session.execute(stmt)).scalars().first()
     if run is None:
         raise _NO_RUNS

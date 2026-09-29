@@ -152,30 +152,17 @@ async def _add_paper(
         created = await ingest_paper(session, source, org_id=org.id)
         assert created > 0, f"{arxiv_id} was skipped; it already exists in this org"
         paper = (
-            await session.execute(
-                select(Paper).where(
-                    Paper.arxiv_id == arxiv_id, Paper.org_id == org.id
-                )
-            )
+            await session.execute(select(Paper).where(Paper.arxiv_id == arxiv_id, Paper.org_id == org.id))
         ).scalar_one()
         paper.visibility = visibility
         await session.commit()
         return paper
 
 
-async def _chunk_ids_of(
-    session_factory: async_sessionmaker[AsyncSession], paper: Paper
-) -> set[str]:
+async def _chunk_ids_of(session_factory: async_sessionmaker[AsyncSession], paper: Paper) -> set[str]:
     async with session_factory() as session:
         return {
-            str(c.id)
-            for c in (
-                await session.execute(
-                    select(Chunk).where(Chunk.paper_id == paper.id)
-                )
-            )
-            .scalars()
-            .all()
+            str(c.id) for c in (await session.execute(select(Chunk).where(Chunk.paper_id == paper.id))).scalars().all()
         }
 
 
@@ -213,9 +200,7 @@ async def _chat_source_chunk_ids(client: AsyncClient) -> set[str]:
     return {c["id"] for c in json.loads(sources["data"])["chunks"]}
 
 
-async def _sse_events(
-    client: AsyncClient, body: dict[str, Any]
-) -> list[dict[str, str]]:
+async def _sse_events(client: AsyncClient, body: dict[str, Any]) -> list[dict[str, str]]:
     """Parse a `/chat` SSE response into `[{event, data}, ...]`.
 
     sse_starlette writes `event: <name>` then `data: <json>` on consecutive lines,
@@ -229,9 +214,7 @@ async def _sse_events(
             if line.startswith("event:"):
                 name = line.removeprefix("event:").strip()
             elif line.startswith("data:"):
-                events.append(
-                    {"event": name, "data": line.removeprefix("data:").strip()}
-                )
+                events.append({"event": name, "data": line.removeprefix("data:").strip()})
     return events
 
 
@@ -243,9 +226,7 @@ async def test_single_org_user_needs_no_switch(
 ) -> None:
     """Pre-existing sessions keep working with no switch call at all."""
     user, org = await _org(session_factory, name="Solo", email="solo@solo.test")
-    paper = await _add_paper(
-        session_factory, org=org, arxiv_id="2401.00001", content=ALPHA
-    )
+    paper = await _add_paper(session_factory, org=org, arxiv_id="2401.00001", content=ALPHA)
     _login(client, user)
 
     assert await _listed_ids(client) == {str(paper.id)}
@@ -258,12 +239,8 @@ async def test_papers_list_uses_the_active_org(
     """A member of two orgs sees exactly one org's library, and it follows the switch."""
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00002", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00003", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00002", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00003", content=BETA)
     await _join(session_factory, user=user, org=org_b, role="admin")
     _login(client, user)
 
@@ -283,12 +260,8 @@ async def test_alpha_documents_are_never_listed_while_beta_is_active(
     """Absence asserted directly, not inferred from the happy path."""
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00004", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00005", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00004", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00005", content=BETA)
     await _join(session_factory, user=user, org=org_b)
     _login(client, user)
 
@@ -310,12 +283,8 @@ async def test_search_uses_the_active_org(
 ) -> None:
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00006", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00007", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00006", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00007", content=BETA)
     await _join(session_factory, user=user, org=org_b)
     _login(client, user)
     a_chunks = await _chunk_ids_of(session_factory, paper_a)
@@ -332,12 +301,8 @@ async def test_search_cannot_leak_across_orgs(
     """A member of both orgs still gets only the active org's chunks."""
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00008", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00009", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00008", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00009", content=BETA)
     await _join(session_factory, user=user, org=org_b)
     _login(client, user)
     a_chunks = await _chunk_ids_of(session_factory, paper_a)
@@ -355,9 +320,7 @@ async def test_chat_cannot_retrieve_chunks_from_another_org(
 ) -> None:
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00010", content=ALPHA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00010", content=ALPHA)
     await _add_paper(session_factory, org=org_b, arxiv_id="2401.00011", content=BETA)
     await _join(session_factory, user=user, org=org_b)
     _login(client, user)
@@ -377,12 +340,8 @@ async def test_chat_sources_follow_the_switch_in_both_directions(
     """The active org is fixed for the whole request, in either direction."""
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00012", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00013", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00012", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00013", content=BETA)
     await _join(session_factory, user=user, org=org_b)
     _login(client, user)
     a_chunks = await _chunk_ids_of(session_factory, paper_a)
@@ -402,9 +361,7 @@ async def test_non_member_cannot_switch_to_another_org(
     client: AsyncClient, session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     outsider, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00014", content=BETA
-    )
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00014", content=BETA)
     _, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _login(client, outsider)
 
@@ -436,12 +393,8 @@ async def test_forged_active_org_cookie_cannot_reach_another_org(
     """
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    paper_a = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00015", content=ALPHA
-    )
-    paper_b = await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00016", content=BETA
-    )
+    paper_a = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00015", content=ALPHA)
+    paper_b = await _add_paper(session_factory, org=org_b, arxiv_id="2401.00016", content=BETA)
     await _add_paper(session_factory, org=org_b, arxiv_id="2401.00017", content=BETA)
     _login(client, user)
 
@@ -459,9 +412,7 @@ async def test_garbage_active_org_cookie_falls_back(
 ) -> None:
     """A corrupt cookie must not 500 the product."""
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
-    paper = await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00018", content=ALPHA
-    )
+    paper = await _add_paper(session_factory, org=org_a, arxiv_id="2401.00018", content=ALPHA)
     _login(client, user)
     client.cookies.set(settings.active_org_cookie_name, "not-a-uuid")
 
@@ -479,11 +430,7 @@ async def test_revoked_membership_does_not_leak_the_selection(
 
     async with session_factory() as session:
         membership = (
-            await session.execute(
-                select(OrgMember).where(
-                    OrgMember.org_id == org_a.id, OrgMember.user_id == user.id
-                )
-            )
+            await session.execute(select(OrgMember).where(OrgMember.org_id == org_a.id, OrgMember.user_id == user.id))
         ).scalar_one()
         await session.delete(membership)
         await session.commit()
@@ -567,9 +514,7 @@ async def test_admin_of_alpha_is_only_a_member_in_beta(
     """
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00020", content=ALPHA
-    )
+    await _add_paper(session_factory, org=org_a, arxiv_id="2401.00020", content=ALPHA)
     secret = await _add_paper(
         session_factory,
         org=org_b,
@@ -597,11 +542,7 @@ async def test_admin_of_alpha_is_only_a_member_in_beta(
     # Promoting the Beta membership unlocks it, proving the role is the gate.
     async with session_factory() as session:
         membership = (
-            await session.execute(
-                select(OrgMember).where(
-                    OrgMember.org_id == org_b.id, OrgMember.user_id == user.id
-                )
-            )
+            await session.execute(select(OrgMember).where(OrgMember.org_id == org_b.id, OrgMember.user_id == user.id))
         ).scalar_one()
         membership.role = "admin"
         await session.commit()
@@ -622,12 +563,8 @@ async def test_retrieve_called_with_the_active_org_isolates_orgs(
     """
     user, org_a = await _org(session_factory, name="Alpha", email="a@alpha.test")
     _, org_b = await _org(session_factory, name="Beta", email="b@beta.test")
-    await _add_paper(
-        session_factory, org=org_a, arxiv_id="2401.00023", content=ALPHA
-    )
-    await _add_paper(
-        session_factory, org=org_b, arxiv_id="2401.00024", content=BETA
-    )
+    await _add_paper(session_factory, org=org_a, arxiv_id="2401.00023", content=ALPHA)
+    await _add_paper(session_factory, org=org_b, arxiv_id="2401.00024", content=BETA)
     await _join(session_factory, user=user, org=org_b)
 
     async with session_factory() as session:

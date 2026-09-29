@@ -167,9 +167,7 @@ async def _add_paper(
         created = await ingest_paper(session, source, org_id=org.id)
         assert created > 0, f"{arxiv_id} was skipped; it already exists in this org"
         paper = (
-            await session.execute(
-                select(Paper).where(Paper.arxiv_id == arxiv_id, Paper.org_id == org.id)
-            )
+            await session.execute(select(Paper).where(Paper.arxiv_id == arxiv_id, Paper.org_id == org.id))
         ).scalar_one()
         await session.commit()
         return paper
@@ -482,8 +480,7 @@ async def test_no_database_session_is_held_open_while_the_llm_streams(
         # Sanity: the instrumentation actually ran, so an empty list cannot pass.
         assert held_during_stream, "the stub model never streamed"
         assert max(held_during_stream) == 0, (
-            "a database session was still open during generation: "
-            f"{max(held_during_stream)} live"
+            f"a database session was still open during generation: {max(held_during_stream)} live"
         )
     finally:
         for leaked in list(live):
@@ -738,9 +735,7 @@ async def test_status_is_constrained(
 
     user, org = await _org(session_factory, name="alpha", email="a@x.io")
     async with session_factory() as session:
-        session.add(
-            Inquiry(org_id=org.id, user_id=user.id, query="q", top_k=5, status="bogus")
-        )
+        session.add(Inquiry(org_id=org.id, user_id=user.id, query="q", top_k=5, status="bogus"))
         with pytest.raises(IntegrityError):
             await session.commit()
         await session.rollback()
@@ -754,10 +749,7 @@ async def test_a_chunk_fk_would_be_a_trap_and_is_absent() -> None:
     adding such a column later would look harmless and silently destroy the audit
     trail.
     """
-    fk_targets = {
-        col.name: {e.target_fullname for e in col.foreign_keys}
-        for col in Inquiry.__table__.columns
-    }
+    fk_targets = {col.name: {e.target_fullname for e in col.foreign_keys} for col in Inquiry.__table__.columns}
     assert fk_targets["org_id"] == {"organizations.id"}
     assert fk_targets["user_id"] == {"users.id"}
     every_target = {t for targets in fk_targets.values() for t in targets}
@@ -771,19 +763,13 @@ async def test_stored_payloads_survive_deletion_of_the_source_paper(
 ) -> None:
     """The end-to-end consequence of the JSON payload: the record is self-contained."""
     user, org = await _org(session_factory, name="alpha", email="a@x.io")
-    paper = await _add_paper(
-        session_factory, org=org, arxiv_id="2401.00006", content=ALPHA
-    )
+    paper = await _add_paper(session_factory, org=org, arxiv_id="2401.00006", content=ALPHA)
     _login(client, user)
     await _sse(client, {"query": TERM, "top_k": 5})
     inquiry_id = (await _rows(session_factory, org_id=org.id))[0].id
 
     async with session_factory() as session:
-        stored = (
-            await session.execute(
-                select(Chunk).where(Chunk.paper_id == paper.id)
-            )
-        ).scalars().all()
+        stored = (await session.execute(select(Chunk).where(Chunk.paper_id == paper.id))).scalars().all()
         assert stored, "expected the ingested paper to have chunks"
         await session.execute(delete(Paper).where(Paper.id == paper.id))
         await session.commit()

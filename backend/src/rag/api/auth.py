@@ -4,6 +4,7 @@ Stateless JWT delivered in an HttpOnly cookie. Tokens are not revocable server
 side, so "logout" clears the cookie and "deactivate" is handled in
 `get_current_user` by re-reading the user row.
 """
+
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -83,9 +84,7 @@ def _clear_auth_cookie(response: Response) -> None:
     status_code=status.HTTP_201_CREATED,
 )
 @limiter.limit(_register_limit)
-async def register(
-    request: Request, payload: RegisterIn, response: Response, session: DbSession
-) -> UserOut:
+async def register(request: Request, payload: RegisterIn, response: Response, session: DbSession) -> UserOut:
     email = payload.email.strip().lower()
     existing = await session.execute(select(User.id).where(func.lower(User.email) == email))
     if existing.scalar_one_or_none() is not None:
@@ -121,9 +120,7 @@ async def register(
 @router.post("/login", response_model=UserOut)
 @limiter.limit(_login_limit)
 async def login(request: Request, payload: LoginIn, response: Response, session: DbSession) -> UserOut:
-    result = await session.execute(
-        select(User).where(func.lower(User.email) == payload.email.strip().lower())
-    )
+    result = await session.execute(select(User).where(func.lower(User.email) == payload.email.strip().lower()))
     user = result.scalar_one_or_none()
     # Verify against a dummy hash when the user is absent so response timing
     # does not reveal whether the address exists.

@@ -110,9 +110,7 @@ async def claude_message(
             # `getattr` rather than `block.text`: the content union is wider than
             # TextBlock and the filter above is what narrows it at runtime.
             return "".join(
-                str(getattr(block, "text", ""))
-                for block in resp.content
-                if getattr(block, "type", "") == "text"
+                str(getattr(block, "text", "")) for block in resp.content if getattr(block, "type", "") == "text"
             )
     raise LLMError("claude_message retries exhausted")
 

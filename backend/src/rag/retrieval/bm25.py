@@ -67,16 +67,20 @@ async def bm25_search(
     `org_id` and `visibilities` are required: there is no unscoped call path.
     """
     rows = (
-        await session.execute(
-            _BM25_SQL,
-            {
-                "query": query,
-                "limit": limit,
-                "org_id": org_id,
-                "visibilities": list(visibilities),
-            },
+        (
+            await session.execute(
+                _BM25_SQL,
+                {
+                    "query": query,
+                    "limit": limit,
+                    "org_id": org_id,
+                    "visibilities": list(visibilities),
+                },
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     return [
         BM25Hit(
             chunk_id=r["chunk_id"],

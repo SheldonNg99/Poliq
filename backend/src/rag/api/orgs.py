@@ -113,11 +113,7 @@ async def list_members(
         )
 
     total = (
-        await session.execute(
-            select(func.count(OrgMember.id))
-            .join(User, User.id == OrgMember.user_id)
-            .where(*filters)
-        )
+        await session.execute(select(func.count(OrgMember.id)).join(User, User.id == OrgMember.user_id).where(*filters))
     ).scalar_one()
 
     rows = (
@@ -277,9 +273,7 @@ async def accept_invite(
     rather than a step the invitee has to follow up with a separate login.
     """
     invite = (
-        await session.execute(
-            select(Invitation).where(Invitation.token_hash == hash_invite_token(token))
-        )
+        await session.execute(select(Invitation).where(Invitation.token_hash == hash_invite_token(token)))
     ).scalar_one_or_none()
     now = datetime.now(UTC)
     if invite is None or invite.accepted_at is not None or invite.expires_at <= now:

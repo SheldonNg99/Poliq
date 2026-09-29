@@ -69,9 +69,7 @@ class Settings(BaseSettings):
     # frequently omit or generalize the part's content type for a PDF. It is not a
     # weakening of the check: the extension is also enforced, and the pypdf parse
     # in `ingest_upload` is what actually proves the bytes are a PDF.
-    upload_allowed_mime_types: str = Field(
-        default="application/pdf,application/octet-stream"
-    )
+    upload_allowed_mime_types: str = Field(default="application/pdf,application/octet-stream")
     upload_allowed_extensions: str = Field(default=".pdf")
     # A PDF that yields less text than this is almost certainly a scan with no
     # text layer, which we cannot read without OCR.

@@ -1,4 +1,5 @@
 """Shared FastAPI dependencies."""
+
 from __future__ import annotations
 
 from contextlib import suppress
@@ -48,9 +49,7 @@ async def get_current_user(
 
     # Eager-load the organization: touching user.organization later would
     # otherwise trigger a lazy load, which cannot await under asyncpg.
-    result = await session.execute(
-        select(User).where(User.id == user_id).options(joinedload(User.organization))
-    )
+    result = await session.execute(select(User).where(User.id == user_id).options(joinedload(User.organization)))
     user = result.unique().scalar_one_or_none()
     if user is None or not user.is_active:
         raise CREDENTIALS_ERROR
@@ -93,9 +92,7 @@ async def require_org_member(
     organization it has no access to apart from one that does not exist.
     """
     membership = (
-        await session.execute(
-            select(OrgMember).where(OrgMember.org_id == org_id, OrgMember.user_id == user.id)
-        )
+        await session.execute(select(OrgMember).where(OrgMember.org_id == org_id, OrgMember.user_id == user.id))
     ).scalar_one_or_none()
     if membership is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found")
@@ -140,9 +137,7 @@ class ActiveOrg:
 async def get_active_org(
     user: CurrentUser,
     session: DbSession,
-    requested_org: Annotated[
-        str | None, Cookie(alias=settings.active_org_cookie_name)
-    ] = None,
+    requested_org: Annotated[str | None, Cookie(alias=settings.active_org_cookie_name)] = None,
 ) -> ActiveOrg:
     """Resolve the organization this request acts in.
 
@@ -182,9 +177,7 @@ async def get_active_org(
     for org_id in candidates:
         membership = by_org.get(org_id)
         if membership is not None:
-            return ActiveOrg(
-                org_id=org_id, role=membership.role, membership=membership
-            )
+            return ActiveOrg(org_id=org_id, role=membership.role, membership=membership)
 
     # No membership anywhere. Registration, the 0005 backfill and invite acceptance
     # all write one, so this is an inconsistent row rather than a normal state.

@@ -2,6 +2,7 @@
 
 Kept free of FastAPI imports so the primitives can be unit tested directly.
 """
+
 from __future__ import annotations
 
 import hashlib

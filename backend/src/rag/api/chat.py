@@ -42,9 +42,7 @@ class ChatContext:
 async def resolve_chat_context(
     req: ChatRequest,
     access_token: Annotated[str | None, Cookie(alias=settings.auth_cookie_name)] = None,
-    requested_org: Annotated[
-        str | None, Cookie(alias=settings.active_org_cookie_name)
-    ] = None,
+    requested_org: Annotated[str | None, Cookie(alias=settings.active_org_cookie_name)] = None,
 ) -> ChatContext:
     """Authenticate, scope, and retrieve, then let go of the database.
 

@@ -68,16 +68,20 @@ async def semantic_search(
     """
     vec = await embed_query(query)
     rows = (
-        await session.execute(
-            _SEMANTIC_SQL,
-            {
-                "vec": _vector_literal(vec),
-                "limit": limit,
-                "org_id": org_id,
-                "visibilities": list(visibilities),
-            },
+        (
+            await session.execute(
+                _SEMANTIC_SQL,
+                {
+                    "vec": _vector_literal(vec),
+                    "limit": limit,
+                    "org_id": org_id,
+                    "visibilities": list(visibilities),
+                },
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
     return [
         SemanticHit(
             chunk_id=r["chunk_id"],
