@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -46,6 +47,14 @@ class Settings(BaseSettings):
     active_org_cookie_name: str = Field(default="active_org")
     # Set to true once served over HTTPS so the cookie is not sent in the clear.
     auth_cookie_secure: bool = Field(default=False)
+    # "lax" keeps the cookie off cross-site requests, which is what same-site
+    # deployments want. A frontend on a different registrable domain from the API
+    # (e.g. *.vercel.app talking to *.onrender.com) needs "none" instead, because
+    # Lax cookies are never attached to a cross-site fetch. Browsers reject
+    # SameSite=None unless Secure is also set, so "none" requires
+    # auth_cookie_secure=True to be paired with it; the validator below refuses
+    # the combination that silently degrades to a cookie the browser drops.
+    auth_cookie_samesite: Literal["lax", "strict", "none"] = Field(default="lax")
 
     # Rate limiting for public auth endpoints (IP-based, in-memory).
     rate_limit_register_per_hour: int = Field(default=5)
@@ -79,6 +88,35 @@ class Settings(BaseSettings):
     @classmethod
     def _split_origins(cls, v: str) -> str:
         return v
+
+    @field_validator("auth_cookie_samesite", mode="before")
+    @classmethod
+    def _check_samesite(cls, v: str) -> str:
+        # Runs before the Literal check so that a hand-edited env var with stray
+        # whitespace or the wrong case is normalized rather than rejected. An
+        # unrecognised value would otherwise reach Response.set_cookie and then
+        # the browser, which treats a cookie with no recognised SameSite as
+        # though the attribute were absent; failing here keeps that a config error.
+        normalized = v.strip().lower()
+        if normalized not in {"lax", "strict", "none"}:
+            raise ValueError(
+                f"auth_cookie_samesite must be one of lax, strict, none (got {v!r})"
+            )
+        return normalized
+
+    @model_validator(mode="after")
+    def _samesite_none_requires_secure(self) -> Settings:
+        # The browser rejects SameSite=None without Secure, so shipping the pair
+        # separately would produce a session cookie that is silently never sent
+        # again -- the exact failure this setting exists to prevent. Fail at
+        # startup, where it is visible, rather than in a login that appears to
+        # succeed and then forgets the session.
+        if self.auth_cookie_samesite == "none" and not self.auth_cookie_secure:
+            raise ValueError(
+                "auth_cookie_samesite=none requires auth_cookie_secure=true; "
+                "browsers reject a SameSite=None cookie that is not also Secure"
+            )
+        return self
 
     @property
     def cors_origin_list(self) -> list[str]:

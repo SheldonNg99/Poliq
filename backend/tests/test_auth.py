@@ -5,7 +5,9 @@ from datetime import UTC
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 
+from rag.core.config import Settings, settings
 from rag.core.security import (
     create_access_token,
     decode_access_token,
@@ -67,6 +69,43 @@ def test_garbage_token_is_rejected() -> None:
     assert decode_access_token("not.a.jwt") is None
 
 
+# --- session cookie attributes ---------------------------------------------
+
+
+def test_samesite_defaults_to_lax() -> None:
+    # Local same-site development must keep working with no configuration at all.
+    assert Settings(_env_file=None).auth_cookie_samesite == "lax"
+
+
+def test_samesite_rejects_unknown_value() -> None:
+    # An unrecognised value would be passed straight to the browser, which then
+    # treats the cookie as having no SameSite attribute at all.
+    with pytest.raises(ValidationError):
+        Settings(auth_cookie_samesite="bogus", _env_file=None)
+
+
+def test_samesite_value_is_normalized() -> None:
+    # Env vars are hand-edited on the host, so case and stray whitespace are
+    # common; without normalization a valid value could be rejected as invalid.
+    for raw in ("NONE", " none ", "None"):
+        cfg = Settings(auth_cookie_samesite=raw, auth_cookie_secure=True, _env_file=None)
+        assert cfg.auth_cookie_samesite == "none"
+
+
+def test_samesite_none_requires_secure() -> None:
+    # Browsers reject a SameSite=None cookie that is not also Secure. Failing at
+    # startup keeps the misconfiguration visible instead of shipping a session
+    # cookie the browser silently refuses to send.
+    with pytest.raises(ValidationError):
+        Settings(auth_cookie_samesite="none", auth_cookie_secure=False, _env_file=None)
+
+
+def test_samesite_none_with_secure_is_accepted() -> None:
+    cfg = Settings(auth_cookie_samesite="none", auth_cookie_secure=True, _env_file=None)
+    assert cfg.auth_cookie_samesite == "none"
+    assert cfg.auth_cookie_secure is True
+
+
 # --- HTTP surface ----------------------------------------------------------
 
 
@@ -105,7 +144,57 @@ async def test_register_sets_httponly_cookie(client: AsyncClient) -> None:
     set_cookie = r.headers["set-cookie"]
     assert "access_token=" in set_cookie
     assert "HttpOnly" in set_cookie
-    assert "SameSite=lax" in set_cookie or "SameSite=Lax" in set_cookie
+    # The default keeps local same-site development working; a deployment whose
+    # frontend is on another registrable domain overrides it to "none".
+    assert settings.auth_cookie_samesite == "lax"
+    assert "samesite=lax" in set_cookie.lower()
+    # Local default is not Secure, which is correct only because it is not HTTPS.
+    assert "secure" not in set_cookie.lower()
+
+
+async def test_cookie_samesite_none_when_configured(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cross-site frontend needs SameSite=None, and browsers require Secure with it.
+
+    This is the production configuration: *.vercel.app calling *.onrender.com is
+    cross-site, so a Lax cookie would be silently dropped and every later request
+    would be anonymous despite a successful login.
+    """
+    monkeypatch.setattr(settings, "auth_cookie_samesite", "none")
+    monkeypatch.setattr(settings, "auth_cookie_secure", True)
+
+    r = await client.post(
+        "/auth/register",
+        json={"email": "cross@example.com", "password": "hunter2hunter2", "org_name": "Acme"},
+    )
+    set_cookie = r.headers["set-cookie"].lower()
+    assert "samesite=none" in set_cookie
+    assert "secure" in set_cookie
+    assert "httponly" in set_cookie
+
+
+async def test_logout_cookie_matches_login_cookie_attributes(
+    client: AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Clearing the session must use the same attributes that set it.
+
+    A cookie is only replaced when path/domain/samesite agree, so a logout that
+    emitted Lax while login emitted None would leave the original cookie in the
+    browser and the session alive after an explicit sign-out.
+    """
+    monkeypatch.setattr(settings, "auth_cookie_samesite", "none")
+    monkeypatch.setattr(settings, "auth_cookie_secure", True)
+    await _register(client, "logout-attrs@example.com")
+
+    r = await client.post("/auth/logout")
+    set_cookie = r.headers["set-cookie"].lower()
+    assert r.status_code == 204
+    assert "max-age=0" in set_cookie
+    assert "samesite=none" in set_cookie
+    assert "secure" in set_cookie
 
 
 async def test_duplicate_email_is_rejected_case_insensitively(client: AsyncClient) -> None:

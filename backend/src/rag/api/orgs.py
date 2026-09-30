@@ -406,7 +406,7 @@ async def switch_org(
         value=str(org_id),
         max_age=settings.jwt_ttl_minutes * 60,
         httponly=True,
-        samesite="lax",
+        samesite=settings.auth_cookie_samesite,
         secure=settings.auth_cookie_secure,
         path="/",
     )

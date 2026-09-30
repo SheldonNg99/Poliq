@@ -60,7 +60,7 @@ def set_auth_cookie(response: Response, user: User) -> None:
         value=create_access_token(user_id=user.id, org_id=user.org_id),
         max_age=settings.jwt_ttl_minutes * 60,
         httponly=True,
-        samesite="lax",
+        samesite=settings.auth_cookie_samesite,
         secure=settings.auth_cookie_secure,
         path="/",
     )
@@ -72,7 +72,7 @@ def _clear_auth_cookie(response: Response) -> None:
         value="",
         max_age=0,
         httponly=True,
-        samesite="lax",
+        samesite=settings.auth_cookie_samesite,
         secure=settings.auth_cookie_secure,
         path="/",
     )
