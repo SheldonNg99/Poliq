@@ -1,4 +1,8 @@
-export const API_BASE = process.env.NEXT_PUBLIC_API_BASE ?? "http://localhost:8000";
+const raw = process.env.NEXT_PUBLIC_API_BASE;
+if (!raw && process.env.NODE_ENV === "production") {
+  throw new Error("NEXT_PUBLIC_API_BASE is not set");
+}
+export const API_BASE = (raw || "http://localhost:8000").replace(/\/+$/, "");
 
 export type ChunkOut = {
   id: string;
