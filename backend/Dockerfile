@@ -24,6 +24,8 @@ ENV PYTHONPATH=/app/src
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=3 \
-    CMD curl -fsS http://localhost:8000/health || exit 1
+    CMD curl -fsS http://localhost:${PORT:-8000}/health || exit 1
 
-CMD ["uvicorn", "rag.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Shell form so $PORT expands. Render injects a random PORT and only scans that
+# port; binding 8000 there is what produces "no open ports detected".
+CMD uvicorn rag.main:app --host 0.0.0.0 --port ${PORT:-8000}
