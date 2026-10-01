@@ -1,8 +1,13 @@
+// Read literally (not off `process.env`) because Next.js inlines NEXT_PUBLIC_*
+// references at build time; a dynamic lookup would stay unresolved in the
+// browser bundle. Production sets this to "/api", which next.config.js rewrites
+// to the backend, so the session cookie is first-party and SameSite=Lax holds.
+// Local development still talks to the backend directly.
 const raw = process.env.NEXT_PUBLIC_API_BASE;
-if (!raw && process.env.NODE_ENV === "production") {
+if (!raw && process.env.NODE_ENV !== "development") {
   throw new Error("NEXT_PUBLIC_API_BASE is not set");
 }
-export const API_BASE = (raw || "http://localhost:8000").replace(/\/+$/, "");
+export const API_BASE = raw || "http://localhost:8000";
 
 export type ChunkOut = {
   id: string;

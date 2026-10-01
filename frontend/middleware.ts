@@ -67,6 +67,12 @@ export function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except Next internals, the favicon and static image assets.
-    "/((?!_next/static|_next/image|favicon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // `api` is excluded because next.config.js rewrites /api/* to the backend, so
+    // those requests *are* the session's own traffic: POST /auth/login arrives
+    // before any cookie exists and every other call arrives with one that this
+    // function cannot judge (it only checks the browser's copy). Redirecting them
+    // to /login would turn the API itself into the reason login cannot work, and
+    // swallowing Set-Cookie would drop the session it was about to establish.
+    "/((?!api|_next/static|_next/image|favicon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
